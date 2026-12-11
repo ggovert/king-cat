@@ -1,5 +1,6 @@
 import { APPS, BUILDINGS, MINUTE, REASONS, THINKING, FocusGame, focusByDay, focusedSeconds, formatFocus, tallyBreaks } from "./game.mjs";
 import { createStorage } from "./storage.mjs";
+import { desktopPlatform } from "./desktop-downloads.mjs";
 
 const $ = id => document.getElementById(id);
 const TITLE = document.title;
@@ -360,6 +361,8 @@ window.kingCatSession?.onQuit(async () => {
   }
   await store.flush();
 });
+const platformLink = document.querySelector(`#desktop-companion [data-platform="${desktopPlatform(navigator)}"]`);
+if (platformLink) $("desktop-download").href = platformLink.href;
 store.connect();
 render();
 setInterval(tick, 250);

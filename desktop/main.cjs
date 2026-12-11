@@ -9,9 +9,13 @@ if (site.href !== "https://ggovert.github.io/king-cat/" && !["localhost", "127.0
 const dashboardURL = new URL("./", site).href;
 const kingURL = new URL("companion.html?layer=king", site).href;
 const straysURL = new URL("companion.html?layer=strays", site).href;
-const sourceURLs = new Set([
+const externalURLs = new Set([
   "https://github.com/ggovert/king-cat/archive/refs/heads/main.zip",
   "https://github.com/ggovert/king-cat/archive/refs/heads/devin/king-cat-app.zip",
+  "https://github.com/ggovert/king-cat/releases/latest",
+  "https://github.com/ggovert/king-cat/releases/latest/download/KingCat-Setup.exe",
+  "https://github.com/ggovert/king-cat/releases/latest/download/KingCat.dmg",
+  "https://github.com/ggovert/king-cat/releases/latest/download/KingCat.AppImage",
 ]);
 let dashboard, king, strays;
 let quitTimer;
@@ -22,17 +26,17 @@ function fromKing(event) {
 }
 
 function lockWindow(win, url) {
-  const openSource = target => {
-    if (url === dashboardURL && sourceURLs.has(target)) void shell.openExternal(target).catch(() => {});
+  const openDownload = target => {
+    if (url === dashboardURL && externalURLs.has(target)) void shell.openExternal(target).catch(() => {});
   };
   win.webContents.setWindowOpenHandler(details => {
-    openSource(details.url);
+    openDownload(details.url);
     return { action: "deny" };
   });
   win.webContents.on("will-navigate", (event, target) => {
     if (target === url) return;
     event.preventDefault();
-    openSource(target);
+    openDownload(target);
   });
   win.webContents.on("will-redirect", (event, target) => {
     if (target !== url) event.preventDefault();
