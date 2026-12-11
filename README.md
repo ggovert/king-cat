@@ -12,7 +12,7 @@ Open http://localhost:8000. The app works in modern browsers and falls back to d
 
 ## Desktop companion
 
-On Windows or macOS with Node.js 22+ installed, run this from the project root:
+On macOS Terminal or Windows Command Prompt with Node.js 22+ installed, run this from the project root:
 
 ```sh
 cd desktop && npm install && npm start

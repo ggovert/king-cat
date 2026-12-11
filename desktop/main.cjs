@@ -1,5 +1,5 @@
 const path = require("node:path");
-const { app, BrowserWindow, ipcMain, Menu, screen } = require("electron");
+const { app, BrowserWindow, ipcMain, Menu, screen, shell } = require("electron");
 
 const site = new URL(process.env.KING_CAT_URL || "https://ggovert.github.io/king-cat/");
 if (site.href !== "https://ggovert.github.io/king-cat/" && !["localhost", "127.0.0.1"].includes(site.hostname)) {
@@ -9,6 +9,7 @@ if (site.href !== "https://ggovert.github.io/king-cat/" && !["localhost", "127.0
 const dashboardURL = new URL("./", site).href;
 const kingURL = new URL("companion.html?layer=king", site).href;
 const straysURL = new URL("companion.html?layer=strays", site).href;
+const sourceURL = "https://github.com/ggovert/king-cat/archive/refs/heads/devin/king-cat-app.zip";
 let dashboard, king, strays;
 let quitTimer;
 const hoverPassThrough = process.platform === "win32" || process.platform === "darwin";
@@ -18,12 +19,21 @@ function fromKing(event) {
 }
 
 function lockWindow(win, url) {
-  win.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
-  const preventNavigation = (event, target) => {
-    if (target !== url) event.preventDefault();
+  const openSource = target => {
+    if (url === dashboardURL && target === sourceURL) void shell.openExternal(target).catch(() => {});
   };
-  win.webContents.on("will-navigate", preventNavigation);
-  win.webContents.on("will-redirect", preventNavigation);
+  win.webContents.setWindowOpenHandler(details => {
+    openSource(details.url);
+    return { action: "deny" };
+  });
+  win.webContents.on("will-navigate", (event, target) => {
+    if (target === url) return;
+    event.preventDefault();
+    openSource(target);
+  });
+  win.webContents.on("will-redirect", (event, target) => {
+    if (target !== url) event.preventDefault();
+  });
 }
 
 function openDashboard() {
