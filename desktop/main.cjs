@@ -10,6 +10,11 @@ const dashboardURL = new URL("./", site).href;
 const kingURL = new URL("companion.html?layer=king", site).href;
 const straysURL = new URL("companion.html?layer=strays", site).href;
 let dashboard, king, strays;
+const hoverPassThrough = process.platform === "win32" || process.platform === "darwin";
+
+function fromKing(event) {
+  return king && !king.isDestroyed() && event.sender === king.webContents && event.senderFrame?.url === kingURL;
+}
 
 function lockWindow(win, url) {
   win.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
@@ -66,7 +71,11 @@ function launch() {
     webPreferences: { preload: path.join(__dirname, "preload.cjs") },
   });
   lockWindow(king, kingURL);
-  king.once("ready-to-show", () => king.showInactive());
+  king.once("ready-to-show", () => {
+    if (hoverPassThrough) king.setIgnoreMouseEvents(true, { forward: true });
+    king.showInactive();
+    king.moveTop();
+  });
   king.on("moved", () => strays.setBounds(screen.getDisplayMatching(king.getBounds()).bounds));
   king.on("closed", () => app.quit());
   king.webContents.on("context-menu", () => Menu.buildFromTemplate([
@@ -84,7 +93,18 @@ if (!app.requestSingleInstanceLock()) {
   app.on("second-instance", () => { if (app.isReady()) openDashboard(); });
   app.on("activate", () => { if (king && !king.isDestroyed()) openDashboard(); });
   ipcMain.on("king-cat:dashboard", event => {
-    if (event.sender === king?.webContents && event.senderFrame?.url === kingURL) openDashboard();
+    if (fromKing(event)) openDashboard();
+  });
+  ipcMain.on("king-cat:interactive", (event, interactive) => {
+    if (fromKing(event) && hoverPassThrough && typeof interactive === "boolean") {
+      king.setIgnoreMouseEvents(!interactive, { forward: true });
+    }
+  });
+  ipcMain.on("king-cat:shape", (event, areas) => {
+    if (!fromKing(event) || process.platform !== "linux" || !Array.isArray(areas) || areas.length > 4) return;
+    const { width, height } = king.getContentBounds();
+    if (areas.every(area => area && [area.x, area.y, area.width, area.height].every(n => Number.isInteger(n) && n >= 0)
+      && area.x + area.width <= width && area.y + area.height <= height)) king.setShape(areas);
   });
   app.whenReady().then(launch);
 }

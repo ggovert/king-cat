@@ -14,6 +14,31 @@ document.getElementById("open").addEventListener("click", event => {
   window.kingCatDesktop.openDashboard();
 });
 
+if (window.kingCatDesktop?.hoverPassThrough) {
+  let interactive = false;
+  const updateInteractive = enabled => {
+    if (interactive === enabled) return;
+    interactive = enabled;
+    window.kingCatDesktop.setInteractive(enabled);
+  };
+  document.addEventListener("mousemove", event => {
+    updateInteractive(!!document.elementFromPoint(event.clientX, event.clientY)?.closest("#open, #crown"));
+  });
+  document.documentElement.addEventListener("mouseleave", () => updateInteractive(false));
+} else if (window.kingCatDesktop) {
+  const elements = [...document.querySelectorAll("#open, #crown, #speech, #status")];
+  const updateShape = () => window.kingCatDesktop.setShape(elements.flatMap(element => {
+    const rect = element.getBoundingClientRect();
+    if (!rect.width || !rect.height) return [];
+    const x = Math.max(0, Math.floor(rect.left) - 4);
+    const y = Math.max(0, Math.floor(rect.top) - 4);
+    return [{ x, y, width: Math.min(innerWidth, Math.ceil(rect.right) + 4) - x,
+      height: Math.min(innerHeight, Math.ceil(rect.bottom) + 4) - y }];
+  }));
+  const observer = new ResizeObserver(updateShape);
+  elements.forEach(element => observer.observe(element));
+}
+
 function render(state) {
   if (!state) return;
   if (layer !== "strays") {
