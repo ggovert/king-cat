@@ -1,0 +1,18 @@
+body { width: 290px; margin: 0; padding: 14px; font-family: "Comic Sans MS", "Chalkboard SE", cursive; background: #fff8ec; color: #351c4b; }
+header { display: flex; gap: 10px; align-items: center; }
+header img { width: 62px; }
+h1 { margin: 0; font-size: 22px; }
+small { color: #7b6187; }
+.stats { display: flex; gap: 6px; margin: 10px 0; flex-wrap: wrap; }
+.stats span { background: #fff; border: 2px solid #351c4b; border-radius: 99px; padding: 2px 9px; font-weight: 700; font-size: 12px; }
+section { margin-bottom: 8px; }
+p { margin: 0 0 8px; font-size: 13px; }
+.row { display: flex; gap: 6px; margin: 6px 0; }
+input, select, textarea, button { font: inherit; color: inherit; border: 2px solid #351c4b; border-radius: 10px; padding: 6px 8px; background: #fff; }
+input#task, textarea { width: 100%; box-sizing: border-box; }
+button { flex: 1; cursor: pointer; box-shadow: 2px 2px 0 #351c4b; font-weight: 700; }
+button:active { transform: translate(2px, 2px); box-shadow: none; }
+.primary { background: #f5c542; }
+.check { display: flex; gap: 6px; align-items: center; font-size: 13px; margin: 8px 0; }
+details { font-size: 13px; }
+textarea { margin-top: 6px; font-size: 12px; }
