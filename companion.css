@@ -5,7 +5,8 @@ body{display:grid;place-items:center;user-select:none}
 #open{display:block;border-radius:25%;-webkit-app-region:no-drag;cursor:pointer}
 #open:focus-visible{outline:3px solid #8051b7;outline-offset:3px}
 #king{width:142px;height:130px;object-fit:contain;display:block;filter:drop-shadow(1px 5px 1px #35253a75);animation:bob 2.8s ease-in-out infinite}
-#crown{position:absolute;top:-22px;left:38%;font:700 44px/1 Georgia,serif;color:#ffcf67;text-shadow:-1px -1px #392642,1px -1px #392642,-1px 1px #392642,1px 1px #392642;transform:rotate(-13deg);cursor:grab;-webkit-app-region:drag}
+#crown{position:absolute;top:-22px;left:38%;font:700 44px/1 Georgia,serif;color:#ffcf67;text-shadow:-1px -1px #392642,1px -1px #392642,-1px 1px #392642,1px 1px #392642;transform:rotate(-13deg);cursor:grab}
+body[data-crown-drag] #crown{-webkit-app-region:drag}
 #speech{margin:3px 5px 0;padding:4px 8px;background:#fff8ee;border:2px solid #594363;border-radius:11px;box-shadow:2px 3px 0 #3c264680;font:700 20px/1 Gaegu,"Comic Sans MS",cursive}
 #status{margin-top:3px;background:#eee0f4;border-radius:99px;padding:1px 6px;font:700 13px/1.3 system-ui,sans-serif}
 #status:empty{display:none}

@@ -20,12 +20,14 @@ if (window.kingCatDesktop?.hoverPassThrough) {
     if (interactive === enabled) return;
     interactive = enabled;
     window.kingCatDesktop.setInteractive(enabled);
+    document.body.toggleAttribute("data-crown-drag", enabled);
   };
   document.addEventListener("mousemove", event => {
     updateInteractive(!!document.elementFromPoint(event.clientX, event.clientY)?.closest("#open, #crown"));
   });
   document.documentElement.addEventListener("mouseleave", () => updateInteractive(false));
 } else if (window.kingCatDesktop) {
+  document.body.toggleAttribute("data-crown-drag", true);
   const elements = [...document.querySelectorAll("#open, #crown, #speech, #status")];
   const updateShape = () => window.kingCatDesktop.setShape(elements.flatMap(element => {
     const rect = element.getBoundingClientRect();
