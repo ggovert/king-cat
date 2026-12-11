@@ -8,7 +8,7 @@ export function createStorage(onChange) {
   let cached;
   try { cached = JSON.parse(localStorage.getItem(STORAGE_KEY)); } catch {}
   const data = { ...structuredClone(defaults), ...cached };
-  let client, userId, timer, flushing = false;
+  let client, userId, timer, inFlight;
   let supportsFocusSeconds = true;
   const config = window.KC_CONFIG;
   let status = LOCAL_STATUS;
@@ -24,9 +24,11 @@ export function createStorage(onChange) {
     timer = setTimeout(flush, 300);
   };
 
-  async function flush() {
-    if (!userId || flushing) return;
-    flushing = true;
+  function flush() {
+    if (userId) return inFlight ??= flushQueue().finally(() => { inFlight = null; });
+  }
+
+  async function flushQueue() {
     try {
       while (Object.keys(data.pending).length) {
         const [key, op] = Object.entries(data.pending)[0];
@@ -50,8 +52,6 @@ export function createStorage(onChange) {
     } catch {
       status = LOCAL_STATUS;
       persist();
-    } finally {
-      flushing = false;
     }
   }
 
@@ -93,7 +93,7 @@ export function createStorage(onChange) {
 
   window.addEventListener("online", () => userId ? flush() : connect());
   return {
-    data, get status() { return status; }, connect,
+    data, get status() { return status; }, connect, flush,
     wallet(coins, buildings) {
       const previous = data.buildings;
       data.coins = coins;

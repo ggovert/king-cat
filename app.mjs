@@ -351,6 +351,15 @@ window.addEventListener("resize", () => {
 });
 
 $("storage-status").textContent = store.status;
+window.kingCatSession?.onQuit(async () => {
+  const now = Date.now();
+  if (game.session) {
+    game.tick(now);
+    syncWallet(now);
+    finish(now);
+  }
+  await store.flush();
+});
 document.querySelector("#desktop-link").addEventListener("click", () => { $("desktop-companion").open = true; });
 store.connect();
 render();

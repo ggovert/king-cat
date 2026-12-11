@@ -10,6 +10,7 @@ const dashboardURL = new URL("./", site).href;
 const kingURL = new URL("companion.html?layer=king", site).href;
 const straysURL = new URL("companion.html?layer=strays", site).href;
 let dashboard, king, strays;
+let quitTimer;
 const hoverPassThrough = process.platform === "win32" || process.platform === "darwin";
 
 function fromKing(event) {
@@ -29,7 +30,7 @@ function openDashboard() {
   if (!dashboard || dashboard.isDestroyed()) {
     dashboard = new BrowserWindow({
       width: 1080, height: 850, title: "King Cat",
-      webPreferences: { backgroundThrottling: false },
+      webPreferences: { backgroundThrottling: false, preload: path.join(__dirname, "dashboard-preload.cjs") },
     });
     dashboard.removeMenu();
     lockWindow(dashboard, dashboardURL);
@@ -77,7 +78,7 @@ function launch() {
     king.moveTop();
   });
   king.on("moved", () => strays.setBounds(screen.getDisplayMatching(king.getBounds()).bounds));
-  king.on("closed", () => app.quit());
+  king.on("closed", () => { if (!app.quitting) app.quit(); });
   king.webContents.on("context-menu", () => Menu.buildFromTemplate([
     { label: "Open King Cat", click: openDashboard },
     { label: "Quit King Cat", click: () => app.quit() },
@@ -86,12 +87,27 @@ function launch() {
   openDashboard();
 }
 
-app.on("before-quit", () => { app.quitting = true; });
+function completeQuit() {
+  clearTimeout(quitTimer);
+  app.quitting = true;
+  app.quit();
+}
+
+app.on("before-quit", event => {
+  if (app.quitting || !dashboard || dashboard.isDestroyed()) return;
+  event.preventDefault();
+  if (quitTimer) return;
+  quitTimer = setTimeout(completeQuit, 2_500);
+  dashboard.webContents.send("king-cat:before-quit");
+});
 if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
   app.on("second-instance", () => { if (app.isReady()) openDashboard(); });
   app.on("activate", () => { if (king && !king.isDestroyed()) openDashboard(); });
+  ipcMain.on("king-cat:quit-ready", event => {
+    if (quitTimer && event.sender === dashboard?.webContents && event.senderFrame?.url === dashboardURL) completeQuit();
+  });
   ipcMain.on("king-cat:dashboard", event => {
     if (fromKing(event)) openDashboard();
   });
