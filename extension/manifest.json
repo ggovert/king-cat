@@ -1,13 +1,13 @@
 {
   "manifest_version": 3,
   "name": "King Cat",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "A boxless King Cat that sits on top of every page. Slack off and strays multiply and fly across your screen.",
   "icons": { "16": "assets/icon16.png", "32": "assets/icon32.png", "48": "assets/icon48.png", "128": "assets/icon128.png" },
   "action": { "default_popup": "popup.html", "default_title": "King Cat" },
   "background": { "service_worker": "background.js" },
-  "permissions": ["storage"],
-  "host_permissions": ["https://mnlgvkveshkylvyhktel.supabase.co/*"],
+  "permissions": ["storage", "scripting"],
+  "host_permissions": ["<all_urls>"],
   "content_scripts": [{
     "matches": ["<all_urls>"],
     "js": ["content.js"],

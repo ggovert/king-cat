@@ -8,6 +8,9 @@ const DEFAULTS = {
 chrome.runtime.onInstalled.addListener(async () => {
   const current = await chrome.storage.local.get(null);
   await chrome.storage.local.set({ ...DEFAULTS, ...current });
+  // Manifest content scripts only reach pages loaded after install, so seat the King in tabs that are already open.
+  const tabs = await chrome.tabs.query({ url: ["http://*/*", "https://*/*", "file:///*"] });
+  await Promise.all(tabs.map(tab => chrome.scripting.executeScript({ target: { tabId: tab.id }, files: ["content.js"] }).catch(() => {})));
 });
 
 async function session() {
