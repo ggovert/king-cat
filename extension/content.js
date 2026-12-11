@@ -46,6 +46,7 @@
   const kingImg = king.querySelector("img");
   const bubble = king.querySelector(".bubble");
   const [strayBadge, goldBadge] = king.querySelectorAll(".badge");
+  document.querySelectorAll("#king-cat-overlay").forEach(stale => stale.remove());
   (document.body || document.documentElement).append(host);
 
   const isDistracting = () => (state.distracting || []).some(d => location.hostname === d || location.hostname.endsWith(`.${d}`));
@@ -82,7 +83,7 @@
   }
 
   function placeKing() {
-    const p = state.pos || { x: innerWidth - 170, y: innerHeight - 190 };
+    const p = state.pos || { x: 24, y: innerHeight - 190 };
     king.style.left = `${Math.max(0, Math.min(innerWidth - 132, p.x))}px`;
     king.style.top = `${Math.max(60, Math.min(innerHeight - 120, p.y))}px`;
   }
