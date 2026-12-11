@@ -1,0 +1,156 @@
+export const GLANCE = 10_000;
+export const SPAWN_INTERVAL = 30_000;
+export const MINUTE = 60_000;
+export const APPS = ["Google Docs", "ChatGPT", "Notion", "Instagram", "YouTube", "TikTok", "Messages"];
+export const REASONS = ["Instagram", "YouTube", "TikTok", "Messages", "Work stuff", "Other"];
+export const BUILDINGS = [
+  { name: "Tent", cost: 1, art: "M3 20 12 4l9 16H3Zm6 0 3-7 3 7M12 4V1" },
+  { name: "Cottage", cost: 8, art: "M3 11 12 4l9 7M5 10v11h14V10m-9 11v-6h4v6M16 6V3h3v6" },
+  { name: "Manor", cost: 20, art: "M2 12 12 3l10 9M4 11v10h16V11m-10 10v-6h4v6M7 13v3m10-3v3m-5-8v3" },
+  { name: "Palace", cost: 40, art: "M2 21V10l4-4 4 4v11m4 0V10l4-4 4 4v11H2m8-7h4M6 13v3m12-3v3M6 6V3m12 3V3" },
+  { name: "Castle", cost: 80, art: "M2 21V7h3v3h3V7h3v14m2 0V7h3v3h3V7h3v14H2m9-7h2m-7 0v2m12-2v2M11 7V2h5l-1 2h-4" },
+];
+
+export class FocusGame {
+  constructor(coins = 0, unlocked = []) {
+    this.coins = coins;
+    this.unlocked = new Set(unlocked);
+    this.strays = [];
+    this.sequence = 0;
+  }
+
+  start({ id, task, allowedApps, minutes }, now) {
+    this.strays = [];
+    this.away = null;
+    this.pending = null;
+    this.closing = false;
+    this.at = now;
+    this.session = {
+      id, task, allowed_apps: allowedApps, planned_minutes: minutes, started_at: new Date(now).toISOString(),
+      focusMs: 0, streakMs: 0, coins_earned: 0, coins_lost: 0, pleas: 0,
+      initialBuildings: [...this.unlocked],
+    };
+  }
+
+  advanceBank(now) {
+    for (const stray of this.strays) {
+      const turns = Math.max(0, Math.floor((Math.min(now, stray.departure) - stray.chargedAt) / MINUTE));
+      stray.chargedAt += turns * MINUTE;
+      const lost = Math.min(this.coins, turns);
+      this.coins -= lost;
+      this.session.coins_lost += lost;
+    }
+    this.strays = this.strays.filter(stray => stray.departure > now);
+  }
+
+  focusThrough(now) {
+    const session = this.session;
+    const limit = session.planned_minutes * MINUTE;
+    while (this.at < now && session.focusMs < limit) {
+      const untilCoin = MINUTE - session.focusMs % MINUTE;
+      const untilRecovery = 5 * MINUTE - session.streakMs;
+      const elapsed = Math.min(untilCoin, untilRecovery, limit - session.focusMs, now - this.at);
+      this.at += elapsed;
+      session.focusMs += elapsed;
+      session.streakMs += elapsed;
+      this.advanceBank(this.at);
+      if (elapsed === untilCoin) {
+        this.coins++;
+        session.coins_earned++;
+        for (const building of BUILDINGS) {
+          if (this.coins >= building.cost) this.unlocked.add(building.name);
+        }
+      }
+      if (elapsed === untilRecovery) {
+        session.streakMs = 0;
+        this.strays.find(stray => stray.departure === Infinity)?.leave(this.at);
+      }
+    }
+  }
+
+  tick(now) {
+    if (!this.session) return;
+    if (this.away) {
+      if (now - this.away.leftAt < GLANCE) return;
+      while (this.away.nextSpawn <= now) {
+        const at = this.away.nextSpawn;
+        this.advanceBank(at);
+        this.strays.push({
+          id: ++this.sequence, bornAt: at, chargedAt: at, departure: Infinity,
+          leave(now) { this.departure = Math.min(this.departure, now + 550); },
+        });
+        this.away.spawned++;
+        this.away.nextSpawn += SPAWN_INTERVAL;
+      }
+      this.advanceBank(now);
+    } else if (this.pending || this.closing) {
+      this.advanceBank(now);
+    } else {
+      this.focusThrough(now);
+    }
+  }
+
+  leave(now) {
+    if (!this.session || this.away || this.pending || this.closing || this.finished) return;
+    this.tick(now);
+    if (!this.finished) this.away = { leftAt: now, nextSpawn: now + GLANCE, spawned: 0 };
+  }
+
+  return(now) {
+    if (!this.away) return null;
+    this.tick(now);
+    const { leftAt, spawned } = this.away;
+    this.away = null;
+    if (now - leftAt < GLANCE) {
+      this.tick(now);
+      return null;
+    }
+    this.at = now;
+    this.session.streakMs = 0;
+    this.pending = { leftAt, returnedAt: now, spawned };
+    return this.pending;
+  }
+
+  answer(reason, now) {
+    if (!this.pending) return null;
+    this.tick(now);
+    const thinking = reason === "I was just thinking, I swear";
+    if (thinking) this.session.pleas++;
+    const forgiven = thinking ? this.session.pleas <= 2 : reason === "Work stuff" || this.session.allowed_apps.includes(reason);
+    if (forgiven) {
+      this.strays.filter(stray => stray.departure === Infinity).forEach((stray, i) => stray.leave(now + i * 360));
+    }
+    const { leftAt, returnedAt, spawned } = this.pending;
+    this.pending = null;
+    this.closing = true;
+    return {
+      forgiven, thinking, spawned,
+      row: {
+        session_id: this.session.id, left_at: new Date(leftAt).toISOString(), returned_at: new Date(returnedAt).toISOString(),
+        seconds_away: Math.floor((returnedAt - leftAt) / 1000), app_label: reason, counted: !forgiven,
+      },
+    };
+  }
+
+  resume(now) {
+    this.tick(now);
+    this.at = now;
+    this.closing = false;
+  }
+
+  get finished() {
+    return !!this.session && this.session.focusMs >= this.session.planned_minutes * MINUTE;
+  }
+
+  end(now) {
+    this.tick(now);
+    const { id, task, allowed_apps, planned_minutes, started_at, focusMs, coins_earned, coins_lost, initialBuildings } = this.session;
+    const recap = { strays: this.strays.length, buildings: [...this.unlocked].filter(name => !initialBuildings.includes(name)) };
+    this.session = null;
+    this.strays = [];
+    return {
+      recap,
+      row: { id, task, allowed_apps, planned_minutes, started_at, focused_minutes: Math.floor(focusMs / MINUTE), ended_at: new Date(now).toISOString(), coins_earned, coins_lost },
+    };
+  }
+}

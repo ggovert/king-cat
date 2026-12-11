@@ -1,0 +1,96 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { FocusGame, MINUTE } from "./game.mjs";
+
+function newGame(coins = 0) {
+  const game = new FocusGame(coins);
+  game.start({ id: "session-1", task: "Study", allowedApps: ["Google Docs", "YouTube"], minutes: 25 }, 0);
+  return game;
+}
+
+test("a glance under ten seconds neither spawns a stray nor breaks focus", () => {
+  const game = newGame();
+  game.leave(50_000);
+  assert.equal(game.return(59_999), null);
+  game.tick(MINUTE);
+  assert.equal(game.coins, 1);
+  assert.deepEqual([...game.unlocked], ["Tent"]);
+  assert.equal(game.strays.length, 0);
+});
+
+test("strays spawn at ten seconds and every thirty seconds after, even across throttling", () => {
+  const game = newGame(10);
+  game.leave(0);
+  game.tick(9_999);
+  assert.equal(game.strays.length, 0);
+  game.tick(10_000);
+  assert.equal(game.strays.length, 1);
+  game.tick(100_000);
+  assert.deepEqual(game.strays.map(stray => stray.bornAt), [10_000, 40_000, 70_000, 100_000]);
+  assert.equal(game.coins, 8);
+  assert.equal(game.return(101_000).spawned, 4);
+  const verdict = game.answer("Instagram", 101_000);
+  assert.equal(verdict.row.counted, true);
+  assert.equal(verdict.row.seconds_away, 101);
+  assert.equal(game.strays.length, 4);
+  assert.equal(game.session.focusMs, 0);
+});
+
+test("forgiveness waves strays out one at a time and never refunds lost gold", () => {
+  const game = newGame(10);
+  game.leave(0);
+  game.return(75_000);
+  assert.equal(game.strays.length, 3);
+  const verdict = game.answer("Google Docs", 75_000);
+  assert.equal(verdict.forgiven, true);
+  assert.equal(verdict.row.counted, false);
+  game.tick(75_550);
+  assert.equal(game.strays.length, 2);
+  game.tick(75_910);
+  assert.equal(game.strays.length, 1);
+  game.tick(76_270);
+  assert.equal(game.strays.length, 0);
+  assert.equal(game.coins, 9);
+});
+
+test("thinking is forgiven twice; allowed apps and Work stuff still work afterward", () => {
+  const game = newGame();
+  const answers = ["I was just thinking, I swear", "I was just thinking, I swear", "I was just thinking, I swear", "YouTube", "Work stuff"];
+  const results = answers.map((reason, i) => {
+    const left = i * 30_000;
+    game.leave(left);
+    game.return(left + 10_000);
+    const verdict = game.answer(reason, left + 10_000);
+    game.resume(left + 12_000);
+    return verdict.row.counted;
+  });
+  assert.deepEqual(results, [false, false, true, false, false]);
+  assert.equal(game.strays.length, 0);
+});
+
+test("five uninterrupted focused minutes earn gold and sends one unpardoned stray away", () => {
+  const game = newGame(5);
+  game.tick(4 * MINUTE);
+  game.leave(4 * MINUTE);
+  game.return(4 * MINUTE + 40_000);
+  game.answer("Other", 4 * MINUTE + 40_000);
+  const resumed = 5 * MINUTE;
+  game.resume(resumed);
+  game.tick(resumed + 5 * MINUTE - 1);
+  assert.equal(game.strays.length, 2);
+  game.tick(resumed + 5 * MINUTE + 550);
+  assert.equal(game.strays.length, 1);
+  const { row, recap } = game.end(resumed + 5 * MINUTE + 550);
+  assert.equal(row.focused_minutes, 9);
+  assert.equal(row.coins_earned, 9);
+  assert.ok(row.coins_lost > 0);
+  assert.equal(recap.strays, 1);
+  assert.equal(game.strays.length, 0);
+});
+
+test("a finished timer never credits more than the planned duration", () => {
+  const game = newGame();
+  game.tick(30 * MINUTE);
+  assert.equal(game.finished, true);
+  assert.equal(game.end(30 * MINUTE).row.focused_minutes, 25);
+});
