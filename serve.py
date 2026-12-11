@@ -11,7 +11,7 @@ from urllib.parse import urlsplit
 class Handler(SimpleHTTPRequestHandler):
     def send_head(self):
         path = urlsplit(self.path).path
-        public = {"/", "/index.html", "/style.css", "/app.mjs", "/game.mjs", "/storage.mjs",
+        public = {"/", "/index.html", "/style.css", "/app.mjs", "/game.mjs", "/storage.mjs", "/desktop-downloads.mjs",
                   "/companion.html", "/companion.css", "/companion.mjs"}
         if path in public or (path.startswith("/assets/") and path.count("/") == 2 and path.endswith(".webp")):
             return super().send_head()

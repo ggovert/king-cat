@@ -1,12 +1,38 @@
 {
   "name": "king-cat-desktop",
   "version": "1.0.0",
+  "description": "The King Cat desktop focus companion",
+  "author": "King Cat contributors",
   "private": true,
   "main": "main.cjs",
   "scripts": {
-    "start": "electron ."
+    "start": "electron .",
+    "dist": "electron-builder --publish never"
   },
   "devDependencies": {
-    "electron": "45.7.0"
+    "electron": "45.7.0",
+    "electron-builder": "26.9.0"
+  },
+  "build": {
+    "appId": "io.github.ggovert.kingcat",
+    "productName": "King Cat",
+    "files": ["*.cjs"],
+    "win": {
+      "target": [{ "target": "nsis", "arch": ["x64"] }],
+      "artifactName": "KingCat-Setup.exe"
+    },
+    "nsis": {
+      "oneClick": true
+    },
+    "mac": {
+      "target": [{ "target": "dmg", "arch": ["universal"] }],
+      "artifactName": "KingCat.dmg",
+      "identity": null
+    },
+    "linux": {
+      "target": [{ "target": "AppImage", "arch": ["x64"] }],
+      "artifactName": "KingCat.AppImage",
+      "category": "Utility"
+    }
   }
 }

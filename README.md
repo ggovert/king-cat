@@ -48,7 +48,13 @@ The extension follows you across ordinary web pages and has its own distracting-
 
 ### 3. Desktop companion
 
-On macOS Terminal or Windows Command Prompt with Node.js 22+ installed, run this from the project root:
+- **[Windows (64-bit)](https://github.com/ggovert/king-cat/releases/latest/download/KingCat-Setup.exe):** Open the one-click installer.
+- **[macOS (Apple silicon and Intel)](https://github.com/ggovert/king-cat/releases/latest/download/KingCat.dmg):** Open the disk image and drag King Cat to Applications.
+- **[Linux (x86-64)](https://github.com/ggovert/king-cat/releases/latest/download/KingCat.AppImage):** Make the downloaded AppImage executable in its file properties, then open it.
+
+The installers do not require Node.js. They are unsigned, so Windows or macOS may display a security warning or block the app.
+
+For developers running from source, install Node.js 22+ and run this from the project root:
 
 ```sh
 cd desktop && npm install && npm start
@@ -70,7 +76,7 @@ Vanilla HTML, CSS, and JavaScript on Vercel and GitHub Pages with no build step;
 Run the game tests with Node.js:
 
 ```sh
-node --test game.test.mjs
+node --test
 ```
 
 Cat artwork is cropped from the supplied hand-drawn sprout cat sticker sheet.
