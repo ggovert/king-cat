@@ -1,6 +1,8 @@
 export const GLANCE = 10_000;
 export const SPAWN_INTERVAL = 30_000;
 export const MINUTE = 60_000;
+export const STARTING_GOLD = 5;
+const EARLY_GOLD_INTERVAL = 10_000;
 export const APPS = ["Google Docs", "ChatGPT", "Notion", "Instagram", "YouTube", "TikTok", "Messages"];
 export const REASONS = ["Instagram", "YouTube", "TikTok", "Messages", "Work stuff", "Other"];
 export const BUILDINGS = [
@@ -11,8 +13,23 @@ export const BUILDINGS = [
   { name: "Castle", cost: 80, art: "M2 21V7h3v3h3V7h3v14m2 0V7h3v3h3V7h3v14H2m9-7h2m-7 0v2m12-2v2M11 7V2h5l-1 2h-4" },
 ];
 
+export function tallyBreaks(rows) {
+  const sessions = new Map();
+  const apps = new Map();
+  for (const { session_id, app_label, counted } of rows) {
+    const totals = sessions.get(session_id) ?? { breaks: 0, distractions: 0 };
+    totals.breaks++;
+    if (counted) {
+      totals.distractions++;
+      apps.set(app_label, (apps.get(app_label) ?? 0) + 1);
+    }
+    sessions.set(session_id, totals);
+  }
+  return { sessions, apps };
+}
+
 export class FocusGame {
-  constructor(coins = 0, unlocked = []) {
+  constructor(coins = STARTING_GOLD, unlocked = []) {
     this.coins = coins;
     this.unlocked = new Set(unlocked);
     this.strays = [];
@@ -20,10 +37,11 @@ export class FocusGame {
   }
 
   start({ id, task, allowedApps, minutes }, now) {
-    this.strays = [];
+    this.advanceBank(now);
     this.away = null;
     this.pending = null;
     this.closing = false;
+    this.bankPausedAt = null;
     this.at = now;
     this.session = {
       id, task, allowed_apps: allowedApps, planned_minutes: minutes, started_at: new Date(now).toISOString(),
@@ -34,11 +52,12 @@ export class FocusGame {
 
   advanceBank(now) {
     for (const stray of this.strays) {
-      const turns = Math.max(0, Math.floor((Math.min(now, stray.departure) - stray.chargedAt) / MINUTE));
+      const through = Math.min(now, stray.departure, this.bankPausedAt ?? Infinity);
+      const turns = Math.max(0, Math.floor((through - stray.chargedAt) / MINUTE));
       stray.chargedAt += turns * MINUTE;
       const lost = Math.min(this.coins, turns);
       this.coins -= lost;
-      this.session.coins_lost += lost;
+      if (this.session) this.session.coins_lost += lost;
     }
     this.strays = this.strays.filter(stray => stray.departure > now);
   }
@@ -47,7 +66,8 @@ export class FocusGame {
     const session = this.session;
     const limit = session.planned_minutes * MINUTE;
     while (this.at < now && session.focusMs < limit) {
-      const untilCoin = MINUTE - session.focusMs % MINUTE;
+      const interval = session.focusMs < MINUTE ? EARLY_GOLD_INTERVAL : MINUTE;
+      const untilCoin = interval - session.focusMs % interval;
       const untilRecovery = 5 * MINUTE - session.streakMs;
       const elapsed = Math.min(untilCoin, untilRecovery, limit - session.focusMs, now - this.at);
       this.at += elapsed;
@@ -69,8 +89,9 @@ export class FocusGame {
   }
 
   tick(now) {
-    if (!this.session) return;
-    if (this.away) {
+    if (!this.session) {
+      this.advanceBank(now);
+    } else if (this.away) {
       if (now - this.away.leftAt < GLANCE) return;
       while (this.away.nextSpawn <= now) {
         const at = this.away.nextSpawn;
@@ -107,6 +128,7 @@ export class FocusGame {
     }
     this.at = now;
     this.session.streakMs = 0;
+    this.bankPausedAt = now;
     this.pending = { leftAt, returnedAt: now, spawned };
     return this.pending;
   }
@@ -134,6 +156,10 @@ export class FocusGame {
 
   resume(now) {
     this.tick(now);
+    if (this.bankPausedAt != null) {
+      for (const stray of this.strays) stray.chargedAt += now - this.bankPausedAt;
+      this.bankPausedAt = null;
+    }
     this.at = now;
     this.closing = false;
   }
@@ -147,7 +173,6 @@ export class FocusGame {
     const { id, task, allowed_apps, planned_minutes, started_at, focusMs, coins_earned, coins_lost, initialBuildings } = this.session;
     const recap = { strays: this.strays.length, buildings: [...this.unlocked].filter(name => !initialBuildings.includes(name)) };
     this.session = null;
-    this.strays = [];
     return {
       recap,
       row: { id, task, allowed_apps, planned_minutes, started_at, focused_minutes: Math.floor(focusMs / MINUTE), ended_at: new Date(now).toISOString(), coins_earned, coins_lost },

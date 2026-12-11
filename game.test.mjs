@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { FocusGame, MINUTE } from "./game.mjs";
+import { FocusGame, MINUTE, tallyBreaks } from "./game.mjs";
 
 function newGame(coins = 0) {
   const game = new FocusGame(coins);
@@ -13,7 +13,7 @@ test("a glance under ten seconds neither spawns a stray nor breaks focus", () =>
   game.leave(50_000);
   assert.equal(game.return(59_999), null);
   game.tick(MINUTE);
-  assert.equal(game.coins, 1);
+  assert.equal(game.coins, 6);
   assert.deepEqual([...game.unlocked], ["Tent"]);
   assert.equal(game.strays.length, 0);
 });
@@ -82,10 +82,31 @@ test("five uninterrupted focused minutes earn gold and sends one unpardoned stra
   assert.equal(game.strays.length, 1);
   const { row, recap } = game.end(resumed + 5 * MINUTE + 550);
   assert.equal(row.focused_minutes, 9);
-  assert.equal(row.coins_earned, 9);
+  assert.equal(row.coins_earned, 14);
   assert.ok(row.coins_lost > 0);
   assert.equal(recap.strays, 1);
-  assert.equal(game.strays.length, 0);
+  assert.equal(game.strays.length, 1);
+});
+
+test("the starting treasury earns early gold and a stray survives the end of a session", () => {
+  const game = new FocusGame();
+  const setup = { id: "demo", task: "Study", allowedApps: [], minutes: 25 };
+  game.start(setup, 0);
+  assert.equal(game.coins, 5);
+  game.leave(10_000);
+  assert.equal(game.coins, 6);
+  game.return(40_000);
+  game.tick(90_000);
+  assert.equal(game.coins, 6);
+  game.answer("Instagram", 90_000);
+  game.resume(90_000);
+  const { row } = game.end(91_000);
+  assert.equal(row.coins_earned, 1);
+  assert.equal(game.strays.length, 1);
+  game.tick(130_000);
+  assert.equal(game.coins, 5);
+  game.start({ ...setup, id: "next" }, 130_000);
+  assert.equal(game.strays.length, 1);
 });
 
 test("a finished timer never credits more than the planned duration", () => {
@@ -93,4 +114,21 @@ test("a finished timer never credits more than the planned duration", () => {
   game.tick(30 * MINUTE);
   assert.equal(game.finished, true);
   assert.equal(game.end(30 * MINUTE).row.focused_minutes, 25);
+});
+
+test("a forgiven 90-second break stays linked to its session without ranking as a distraction", () => {
+  const game = newGame(1);
+  game.leave(0);
+  game.return(90_000);
+  const forgiven = game.answer("I was just thinking, I swear", 90_000).row;
+  assert.equal(game.coins, 0);
+  assert.equal(forgiven.seconds_away, 90);
+  game.resume(92_000);
+  game.leave(100_000);
+  game.return(110_000);
+  const counted = game.answer("Instagram", 110_000).row;
+  const totals = tallyBreaks([forgiven, counted, { ...counted, session_id: "other-session" }]);
+  assert.deepEqual(totals.sessions.get("session-1"), { breaks: 2, distractions: 1 });
+  assert.deepEqual(totals.sessions.get("other-session"), { breaks: 1, distractions: 1 });
+  assert.deepEqual([...totals.apps], [["Instagram", 2]]);
 });

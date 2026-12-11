@@ -1,4 +1,4 @@
-import { APPS, BUILDINGS, MINUTE, REASONS, FocusGame } from "./game.mjs";
+import { APPS, BUILDINGS, MINUTE, REASONS, FocusGame, tallyBreaks } from "./game.mjs";
 import { createStorage } from "./storage.mjs";
 
 const $ = id => document.getElementById(id);
@@ -62,15 +62,10 @@ function renderHistory() {
   const sessions = [...store.data.sessions].sort((a, b) => b.started_at.localeCompare(a.started_at));
   const distractions = store.data.distractions;
   const days = new Map();
-  const apps = new Map();
-  const hits = new Map();
+  const { sessions: totals, apps } = tallyBreaks(distractions);
   for (const row of sessions) {
     const day = new Date(row.started_at).toLocaleDateString(undefined, { day: "numeric", month: "short" });
     days.set(day, (days.get(day) ?? 0) + row.focused_minutes);
-  }
-  for (const row of distractions) {
-    hits.set(row.session_id, (hits.get(row.session_id) ?? 0) + Number(row.counted));
-    if (row.counted) apps.set(row.app_label, (apps.get(row.app_label) ?? 0) + 1);
   }
   const container = $("history-content");
   const grid = document.createElement("div");
@@ -78,7 +73,10 @@ function renderHistory() {
   const maxMinutes = Math.max(1, ...days.values());
   const sections = [
     ["Focus by day", [...days].map(([day, count]) => ({ text: `${day}: ${count} min`, fraction: count / maxMinutes }))],
-    ["Distractions by session", sessions.map(row => ({ text: `${row.task}: ${hits.get(row.id) ?? 0} distraction(s) · ${row.focused_minutes} min` }))],
+    ["Distractions by session", sessions.map(row => {
+      const { breaks = 0, distractions = 0 } = totals.get(row.id) ?? {};
+      return { text: `${row.task}: ${breaks} break${breaks === 1 ? "" : "s"} · ${distractions} distraction${distractions === 1 ? "" : "s"} · ${row.focused_minutes} min` };
+    })],
     ["Top distracting apps", [...apps].sort((a, b) => b[1] - a[1]).map(([app, count]) => ({ text: `${app}: ${count}` }))],
   ];
   for (const [title, values] of sections) {
@@ -110,10 +108,9 @@ $("history-content").parentNode.addEventListener("toggle", renderHistory);
 
 function moodFor(count, now) {
   if (count >= 5) return ["faint", "fainted", "“Tell my kingdom… I loved gold.”"];
-  if (count === 4) return ["fire", "furious", "“Guards! Shut the gates!”"];
-  if (count === 3) return ["crying", "heartbroken", "“My treasury… my trust…”"];
-  if (count === 2) return ["shocked", "scandalized", "“Two intruders?! In MY palace?!”"];
-  if (count === 1) return ["suspicious", "suspicious", "“Someone is touching my gold.”"];
+  if (count >= 3) return ["fire", "furious", "“Guards! Shut the gates!”"];
+  if (count === 2 || (count && now - game.strays[0].bornAt >= 20_000)) return ["crying", "heartbroken", "“My treasury… my trust…”"];
+  if (count === 1) return ["shocked", "scandalized", "“An intruder?! In MY palace?!”"];
   if (now < celebrationUntil) return ["party", "delighted", "“A new building! Announce it!”"];
   if (game.session) return ["working", "focused", "“We build this kingdom together.”"];
   return ["happy", "pleased", "“A fine day to focus, my liege.”"];
@@ -178,7 +175,7 @@ function render(now = Date.now()) {
       el.style.filter = `hue-rotate(${(stray.id * 47) % 360}deg) drop-shadow(1px 4px 1px #351c4b50)`;
       el.append(img);
       $("strays").append(el);
-      sprites.set(stray.id, { el, x: 15 + Math.random() * innerWidth * .7, y: 45 + Math.random() * innerHeight * .7, dx: Math.random() > .5 ? 1 : -1, dy: Math.random() > .5 ? 1 : -1 });
+      sprites.set(stray.id, { id: stray.id, el, x: 15 + Math.random() * innerWidth * .7, y: 45 + Math.random() * innerHeight * .7, dx: Math.random() > .5 ? 1 : -1, dy: Math.random() > .5 ? 1 : -1 });
     }
     const sprite = sprites.get(stray.id);
     if (pip && !pip.closed && !sprite.duplicate?.isConnected) {
@@ -207,7 +204,11 @@ function animate(time) {
     sprite.y = Math.max(0, Math.min(maxY, sprite.y));
     sprite.el.style.transform = `translate(${sprite.x}px,${sprite.y}px) scaleX(${sprite.dx})`;
     if (pip && !pip.closed && sprite.duplicate) {
-      sprite.duplicate.style.transform = `translate(${sprite.x / maxX * Math.max(0, pip.innerWidth - 55)}px,${sprite.y / maxY * Math.max(0, pip.innerHeight - 46)}px) scaleX(${sprite.dx})`;
+      const width = sprite.duplicate.offsetWidth;
+      const lane = pip.innerWidth * .22;
+      const left = sprite.x / maxX * Math.max(0, lane - width) + (sprite.id % 2 ? 0 : pip.innerWidth - lane);
+      const top = sprite.y / maxY * Math.max(0, pip.innerHeight - sprite.duplicate.offsetHeight);
+      sprite.duplicate.style.transform = `translate(${left}px,${top}px) scaleX(${sprite.dx})`;
     }
   }
   requestAnimationFrame(animate);
@@ -233,6 +234,7 @@ function tick() {
   if (closingAt && now >= closingAt) {
     closingAt = 0;
     dialog.close();
+    syncPipVerdict();
     game.resume(now);
     observeWindow();
   }
@@ -279,6 +281,7 @@ function ask(pending) {
   const choices = [...REASONS, ...game.session.allowed_apps.filter(app => !REASONS.includes(app)), THINKING];
   $("reasons").replaceChildren(...choices.map(reason => button(reason, () => answer(reason), reason === THINKING ? "plea" : "")));
   dialog.showModal();
+  syncPipVerdict();
 }
 
 function answer(reason) {
@@ -290,6 +293,7 @@ function answer(reason) {
   $("verdict-title").textContent = decision.forgiven ? "Ohh okay, I forgive you." : decision.thinking ? "I don’t believe you." : "Such betrayal!";
   $("verdict-line").textContent = decision.forgiven ? "You heard the King. Out, one by one!" : "The strays stay. Focus, and win the kingdom back.";
   $("reasons").replaceChildren(button("Back to the kingdom →", continueSession));
+  syncPipVerdict();
   closingAt = now + 2_400;
   render(now);
 }
@@ -304,16 +308,37 @@ dialog.addEventListener("cancel", event => {
   continueSession();
 });
 
+function syncPipVerdict() {
+  if (!pip || pip.closed) return;
+  const popup = pip.document.querySelector(".pip-verdict");
+  if (!dialog.open) {
+    if (popup.open) popup.close();
+    return;
+  }
+  const content = pip.document.importNode(dialog.firstElementChild, true);
+  content.querySelector("img").src = $("verdict-cat").src;
+  const actions = $("reasons").querySelectorAll("button");
+  content.querySelectorAll("button").forEach((control, i) => control.addEventListener("click", () => actions[i].click()));
+  popup.replaceChildren(content);
+  if (!popup.open) popup.showModal();
+}
+
+function returnToKingdom() {
+  const now = Date.now();
+  const pending = game.return(now);
+  if (pending) ask(pending);
+  render(now);
+}
+
 function observeWindow() {
   if (!game.session) return;
   const now = Date.now();
   if ((!document.hidden && document.hasFocus()) || (pip && !pip.closed && pip.document.hasFocus())) {
-    const pending = game.return(now);
-    if (pending) ask(pending);
+    returnToKingdom();
   } else {
     game.leave(now);
+    render(now);
   }
-  render(now);
 }
 document.addEventListener("visibilitychange", observeWindow);
 window.addEventListener("blur", () => setTimeout(observeWindow, 50));
@@ -359,7 +384,9 @@ window.addEventListener("resize", () => {
   if (king.classList.contains("dragged")) moveKing(parseFloat(king.style.left), parseFloat(king.style.top));
 });
 
-$("float").addEventListener("click", async () => {
+const floatButton = $("float");
+floatButton.hidden = typeof window.documentPictureInPicture?.requestWindow !== "function";
+floatButton.addEventListener("click", async () => {
   if (pip && !pip.closed) {
     pip.close();
     return;
@@ -367,15 +394,22 @@ $("float").addEventListener("click", async () => {
   if (window.documentPictureInPicture) {
     try {
       pip = await window.documentPictureInPicture.requestWindow({ width: 276, height: 255 });
+      try { pip.resizeTo(292, 290); } catch {}
       pip.document.title = "King Cat";
+      for (const font of document.querySelectorAll('link[href^="https://fonts."]')) pip.document.head.append(pip.document.importNode(font, true));
       const sheet = pip.document.createElement("link");
       sheet.rel = "stylesheet";
       sheet.href = new URL("style.css", location.href).href;
       pip.document.head.append(sheet);
       pip.document.body.className = "pip";
-      pip.document.body.innerHTML = '<div class="pip-status"></div><span class="pip-crown" aria-hidden="true">♛</span><img class="pip-cat" alt="King Cat"><p class="pip-speech"></p>';
+      pip.document.body.innerHTML = '<div class="pip-status"></div><div class="pip-companion"><span class="pip-crown" aria-hidden="true">♛</span><img class="pip-cat" alt="King Cat"><p class="pip-speech"></p></div><dialog class="pip-verdict" aria-labelledby="verdict-title"></dialog>';
       pip.addEventListener("blur", () => setTimeout(observeWindow, 50));
-      pip.addEventListener("focus", observeWindow);
+      pip.addEventListener("focus", returnToKingdom);
+      pip.document.addEventListener("pointerdown", returnToKingdom);
+      pip.document.querySelector(".pip-verdict").addEventListener("cancel", event => {
+        event.preventDefault();
+        continueSession();
+      });
       pip.addEventListener("pagehide", () => {
         for (const sprite of sprites.values()) {
           sprite.duplicate?.remove();
@@ -385,8 +419,9 @@ $("float").addEventListener("click", async () => {
         $("float").textContent = "↗ Float cat";
         setTimeout(observeWindow, 50);
       });
-      $("float").textContent = "Close floating cat";
-      render();
+      floatButton.textContent = "Close floating cat";
+      returnToKingdom();
+      syncPipVerdict();
       return;
     } catch {}
   }

@@ -8,7 +8,7 @@ A no-build focus companion: earn gold while you focus, fend off stray cats, and 
 python -m http.server 8000
 ```
 
-Open http://localhost:8000. The app works in modern browsers and falls back to device-only saves when Supabase is unavailable. Drag the King anywhere in the tab, or press **Float cat** for an always-on-top window in supported desktop Chrome/Edge browsers. Browsers without Document Picture-in-Picture float him inside the tab instead. Use HTTPS (or localhost) for the deployed app.
+Open http://localhost:8000. The app works in modern browsers and falls back to device-only saves when Supabase is unavailable. Drag the King anywhere in the tab, or press **Float cat** for an always-on-top window in supported desktop Chrome/Edge browsers. The button is hidden in browsers without Document Picture-in-Picture; dragging still works. Use HTTPS (or localhost) for the deployed app.
 
 ## Save to Supabase
 
@@ -19,7 +19,7 @@ Open http://localhost:8000. The app works in modern browsers and falls back to d
 
 ## Demo
 
-Start a session and wait one focused minute to unlock the Tent. Switch tabs for 11 seconds and come back; a stray is already in the kingdom. Choose Instagram, then repeat the switch and plead that you were just thinking. Open **Focus history** to see both breaks, including the forgiven one. Only uninterrupted focus earns progress toward expelling a stray; time away and time answering the King do not count.
+Start a session with 5 gold and focus for 10 seconds to earn your first coin and unlock the Tent. Switch tabs for 11 seconds and come back; a stray is already in the kingdom. Choose Instagram, then repeat the switch and plead that you were just thinking. Open **Focus history** to see both breaks, including the forgiven one. Only uninterrupted focus earns progress toward expelling a stray; time away and time answering the King do not count.
 
 ```sh
 node --test game.test.mjs

@@ -1,5 +1,8 @@
+import { STARTING_GOLD } from "./game.mjs";
+
 const STORAGE_KEY = "kingcat.v1";
-const defaults = { coins: 0, buildings: [], sessions: [], distractions: [], pending: {} };
+const defaults = { coins: STARTING_GOLD, buildings: [], sessions: [], distractions: [], pending: {} };
+const LOCAL_STATUS = "Saved on this device";
 
 export function createStorage(onChange) {
   let cached;
@@ -7,7 +10,7 @@ export function createStorage(onChange) {
   const data = { ...structuredClone(defaults), ...cached };
   let client, userId, timer, flushing = false;
   const config = window.KC_CONFIG;
-  let status = config?.url && config?.anonKey ? "Connecting to Supabase…" : "Saved on this device";
+  let status = LOCAL_STATUS;
   const persist = () => {
     try { localStorage.setItem(STORAGE_KEY, JSON.stringify(data)); } catch {}
     onChange(status);
@@ -37,7 +40,7 @@ export function createStorage(onChange) {
         persist();
       }
     } catch {
-      status = "Saved on this device · sync pending";
+      status = LOCAL_STATUS;
       persist();
     } finally {
       flushing = false;
@@ -66,10 +69,11 @@ export function createStorage(onChange) {
       data.buildings = [...new Set([...data.buildings, ...buildings.data.map(row => row.kind)])];
       userId = owner;
       status = "Saved to Supabase";
+      if (!profile.data && !data.pending["profiles:balance"]) enqueue("profiles", "balance", { coins: data.coins });
       persist();
       await flush();
     } catch {
-      status = "Saved on this device · Supabase unavailable";
+      status = LOCAL_STATUS;
       persist();
     }
   }
