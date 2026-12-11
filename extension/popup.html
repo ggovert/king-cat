@@ -1,0 +1,32 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <header><img src="assets/happy.webp" alt=""><div><h1>King Cat</h1><small id="cloud"></small></div></header>
+  <div class="stats"><span id="coins"></span><span id="strays"></span><span id="focused"></span></div>
+  <section id="idle">
+    <input id="task" placeholder="What are you focusing on?" maxlength="80">
+    <div class="row">
+      <select id="minutes"><option>25</option><option>45</option><option>60</option></select>
+      <button id="start" class="primary">Start focus</button>
+    </div>
+  </section>
+  <section id="running" hidden>
+    <p>Focusing on <b id="current-task"></b>. Open a distracting site and watch the strays breed.</p>
+    <button id="end" class="primary">End focus</button>
+  </section>
+  <div class="row">
+    <button id="summon">Summon strays</button>
+    <button id="pardon">Royal pardon</button>
+  </div>
+  <label class="check"><input type="checkbox" id="visible"> Show King on every page</label>
+  <details>
+    <summary>Distracting sites</summary>
+    <textarea id="sites" rows="5"></textarea>
+  </details>
+  <script src="popup.js"></script>
+</body>
+</html>
