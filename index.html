@@ -3,12 +3,12 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#fcf8ef">
+  <meta name="theme-color" content="#f7f5eb">
   <title>King Cat · A focus companion</title>
   <link rel="icon" href="assets/happy.webp">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Gaegu:wght@400;700&family=Nunito:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Gaegu:wght@400;700&family=DM+Mono:wght@400;500&family=Cormorant+Garamond:ital,wght@1,500;1,600&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="style.css">
   <script src="config.js"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
@@ -16,28 +16,29 @@
 </head>
 <body>
   <header class="topbar">
-    <div class="brand"><span class="crest" aria-hidden="true">♛</span><div><strong>King Cat</strong><small>THE FOCUS KINGDOM</small></div></div>
+    <div class="brand"><img class="brand-cat" src="assets/happy.webp" alt=""><div><strong>King Cat</strong><small>A SMALL KINGDOM OF YOUR OWN</small></div></div>
     <div class="top-actions">
       <a id="desktop-link" class="quiet" href="#desktop-companion">Desktop cat</a>
       <div class="treasury" aria-label="Treasury balance"><span class="coin" aria-hidden="true">✦</span> <strong id="coins">0</strong><span class="gold-label">gold</span></div>
     </div>
   </header>
   <main>
-    <section class="hero"><p class="eyebrow"><span></span> A LITTLE FOCUS COMPANION</p><h1>Long live <em>your focus.</em></h1><p>Stay on task, earn gold, and build a little kingdom with your cat.</p><p class="how-it-works">Leave this tab for 10+ seconds and stray cats invade — the King will demand answers.</p></section>
+    <section class="hero"><span class="painted-sun" aria-hidden="true">✷</span><p class="eyebrow">LESS SCROLLING, MORE LITTLE THINGS.</p><h1>A little focus.<br><em>A happy kingdom.</em></h1><p>Make time for your work. Your cat will keep you company.</p></section>
     <div class="dashboard">
       <section class="card focus-card" aria-labelledby="focus-title">
-        <p class="chapter"><span>01</span> THE ROYAL AGENDA</p>
-        <h2 id="focus-title">Focus throne</h2>
+        <p class="chapter"><span>01</span> A MOMENT FOR YOURSELF</p>
+        <h2 id="focus-title">What’s the plan?</h2>
         <form id="setup">
           <label for="task">What are you working on?</label>
-          <input id="task" maxlength="120" placeholder="e.g. Finish my hackathon pitch">
+          <input id="task" maxlength="120" placeholder="One little thing at a time…">
           <fieldset><legend>Session length</legend><div class="choices duration">
             <label><input type="radio" name="duration" value="25" checked><span>25 min</span></label>
             <label><input type="radio" name="duration" value="45"><span>45 min</span></label>
             <label><input type="radio" name="duration" value="60"><span>60 min</span></label>
           </div></fieldset>
           <fieldset><legend>Allowed apps <small>· optional</small></legend><div class="choices apps" id="allowed"></div></fieldset>
-          <button class="primary" type="submit">Start focusing <span aria-hidden="true">→</span></button>
+          <button class="primary" type="submit">Let’s grow something <span aria-hidden="true">↗</span></button>
+          <p class="setup-note">A coin for your focus. A kingdom, little by little.</p>
         </form>
         <section id="running" hidden aria-label="Current session">
           <p id="current-task"></p>
@@ -53,7 +54,7 @@
       </section>
       <div class="right">
         <section class="kingdom" aria-labelledby="kingdom-title">
-          <div class="kingdom-heading"><div><p class="chapter"><span>02</span> YOUR KINGDOM</p><h2 id="kingdom-title">The royal grounds</h2></div><span id="mood">✧ pleased</span></div>
+          <div class="kingdom-heading"><div><p class="chapter"><span>02</span> YOUR LITTLE CORNER</p><h2 id="kingdom-title">The royal garden</h2></div><span id="mood">✧ pleased</span></div>
           <div class="scene" id="scene">
             <span class="decoration d1">✧</span><span class="decoration d2">✦</span><span class="decoration d3">✧</span><span class="decoration d4">✦</span>
             <div class="hill hill-one"></div><div class="hill hill-two"></div>
@@ -64,7 +65,7 @@
             </button>
             <div id="speech" class="speech" aria-live="polite">“A fine day to focus, my liege.”</div>
           </div>
-          <div class="kingdom-footer"><span id="stray-count">No strays</span><span id="king-hint">Psst… drag the King anywhere.</span></div>
+          <div class="kingdom-footer"><span id="stray-count">No strays</span><span id="king-hint">a very important cat. drag gently ↗</span></div>
         </section>
         <section class="card milestones" aria-labelledby="buildings-title">
           <div class="milestone-heading"><h2 id="buildings-title">Build your kingdom</h2><span id="buildings-count">0 / 5 unlocked</span></div>
@@ -72,6 +73,7 @@
         </section>
       </div>
     </div>
+    <p class="garden-note">A gentle warning from the King: leave this tab for 10+ seconds,<br>and the neighbourhood strays will help themselves to your gold.</p>
     <details class="card history">
       <summary><span><span class="chapter"><span>03</span> THE ROYAL RECORD</span><span class="history-title">Focus history</span></span><span id="storage-status">Saved on this device</span></summary>
       <div class="history-content" id="history-content"></div>
@@ -80,7 +82,7 @@
       <summary>Desktop companion · Windows &amp; macOS</summary>
       <p>Download the <a href="https://github.com/ggovert/king-cat/archive/refs/heads/devin/king-cat-app.zip">King Cat source</a>, open a terminal in its <code>desktop</code> folder, and run <code>npm install &amp;&amp; npm start</code>.</p>
     </details>
-    <footer>Made for busy humans and very important cats. <span>♡</span></footer>
+    <footer><span>✳</span> A slower internet. A happier cat. <span>✳</span></footer>
   </main>
   <div id="strays" aria-hidden="true"></div>
   <dialog id="verdict" aria-labelledby="verdict-title">

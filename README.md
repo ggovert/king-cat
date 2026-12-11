@@ -2,7 +2,7 @@
 
 A hand-drawn focus companion: earn gold, build a kingdom, and answer to a very dramatic cat when you get distracted.
 
-**[Play King Cat online](https://ggovert.github.io/king-cat/)**
+**[Play King Cat online](https://king-cat-alpha.vercel.app/)** · [GitHub Pages mirror](https://ggovert.github.io/king-cat/)
 
 ## How it works
 
@@ -12,9 +12,11 @@ When you return, the King demands to know where you went. Work and apps you mark
 
 ## Screenshots
 
-| Start a focus session | Face the Royal Tribunal |
+![The hand-painted royal garden and the focus session setup](docs/screenshots/web-focus.webp)
+
+| Face the Royal Tribunal | Play on your phone |
 | :---: | :---: |
-| <img src="docs/screenshots/web-focus.webp" width="270" alt="King Cat mobile focus setup with session lengths and allowed apps"> | <img src="docs/screenshots/royal-tribunal.webp" width="270" alt="The crying King asking where you went, with answers and a plea button"> |
+| <img src="docs/screenshots/royal-tribunal.webp" width="500" alt="The crying King asking where you went, with answers and a plea button"> | <img src="docs/screenshots/web-phone.webp" width="220" alt="The redesigned King Cat dashboard and royal garden on a phone"> |
 
 ![The frameless King and five flying strays float over a Chrome window on the desktop](docs/screenshots/desktop-companion.webp)
 
@@ -22,7 +24,7 @@ When you return, the King demands to know where you went. Work and apps you mark
 
 ### 1. Web app
 
-Open the [live app](https://ggovert.github.io/king-cat/), or run this from the project root:
+Open the [live app](https://king-cat-alpha.vercel.app/) or its [GitHub Pages mirror](https://ggovert.github.io/king-cat/), or run this from the project root:
 
 ```sh
 python -m http.server 8000
@@ -58,7 +60,7 @@ Start your focus session in the dashboard this opens. The dashboard and overlays
 
 ## Tech stack
 
-Vanilla HTML, CSS, and JavaScript on GitHub Pages with no build step; Chrome Manifest V3 for the extension; Electron for the desktop overlays; and Supabase Auth and Postgres for cloud saves. The web app falls back to local storage.
+Vanilla HTML, CSS, and JavaScript on Vercel and GitHub Pages with no build step; Chrome Manifest V3 for the extension; Electron for the desktop overlays; and Supabase Auth and Postgres for cloud saves. The web app falls back to local storage.
 
 Run the game tests with Node.js:
 
