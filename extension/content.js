@@ -49,7 +49,7 @@
   (document.body || document.documentElement).append(host);
 
   const isDistracting = () => (state.distracting || []).some(d => location.hostname === d || location.hostname.endsWith(`.${d}`));
-  const active = () => document.visibilityState === "visible";
+  const active = () => document.visibilityState === "visible" && document.hasFocus();
   const save = patch => { Object.assign(state, patch); chrome.storage.local.set(patch); };
   const send = rows => chrome.runtime.sendMessage({ type: "save", rows }).catch(() => {});
 
@@ -156,7 +156,7 @@
       }
     } else {
       if (distractedSince) leaveDistraction();
-      const focused = (f.focusedSeconds || 0) + 1;
+      const focused = Math.min(f.planned * 60, (f.focusedSeconds || 0) + 1);
       const patch = { focus: { ...f, focusedSeconds: focused } };
       if (focused % 10 === 0) {
         patch.coins = (state.coins || 0) + 1;
@@ -167,6 +167,16 @@
       if (state.strays && focused % 10 === 0 && (state.coins || 0) > 0) {
         patch.coins = (patch.coins ?? state.coins) - 1;
         patch.focus.lost = (f.lost || 0) + 1;
+      }
+      if (focused >= f.planned * 60) {
+        const done = patch.focus;
+        patch.focus = null;
+        patch.partyUntil = now + 5000;
+        send([["sessions", {
+          id: done.id, task: done.task, allowed_apps: [], planned_minutes: done.planned, focused_minutes: done.planned,
+          focused_seconds: focused, started_at: done.startedAt, ended_at: new Date(now).toISOString(),
+          coins_earned: done.earned || 0, coins_lost: done.lost || 0,
+        }], ["profiles", { coins: patch.coins ?? state.coins ?? 0 }]]);
       }
       save(patch);
     }
