@@ -2,7 +2,12 @@
 
 A hand-drawn focus companion: earn gold, build a kingdom, and answer to a very dramatic cat when you get distracted.
 
-**[Play King Cat online](https://king-cat-alpha.vercel.app/)** · [GitHub Pages mirror](https://ggovert.github.io/king-cat/)
+[![Try it live](https://img.shields.io/badge/Try%20it%20live-436445?style=for-the-badge&logo=vercel&logoColor=white)](https://king-cat-alpha.vercel.app/)
+[![Download](https://img.shields.io/badge/Download-496a43?style=for-the-badge&logo=github&logoColor=white)](https://github.com/ggovert/king-cat/archive/refs/heads/main.zip)
+[![Chrome extension](https://img.shields.io/badge/Chrome%20extension-496a43?style=for-the-badge&logo=googlechrome&logoColor=white)](#2-chrome-extension)
+[![Desktop app](https://img.shields.io/badge/Desktop%20app-496a43?style=for-the-badge&logo=electron&logoColor=white)](#3-desktop-companion)
+
+[GitHub Pages mirror](https://ggovert.github.io/king-cat/)
 
 ## How it works
 

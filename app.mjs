@@ -360,7 +360,6 @@ window.kingCatSession?.onQuit(async () => {
   }
   await store.flush();
 });
-document.querySelector("#desktop-link").addEventListener("click", () => { $("desktop-companion").open = true; });
 store.connect();
 render();
 setInterval(tick, 250);

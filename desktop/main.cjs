@@ -9,7 +9,10 @@ if (site.href !== "https://ggovert.github.io/king-cat/" && !["localhost", "127.0
 const dashboardURL = new URL("./", site).href;
 const kingURL = new URL("companion.html?layer=king", site).href;
 const straysURL = new URL("companion.html?layer=strays", site).href;
-const sourceURL = "https://github.com/ggovert/king-cat/archive/refs/heads/devin/king-cat-app.zip";
+const sourceURLs = new Set([
+  "https://github.com/ggovert/king-cat/archive/refs/heads/main.zip",
+  "https://github.com/ggovert/king-cat/archive/refs/heads/devin/king-cat-app.zip",
+]);
 let dashboard, king, strays;
 let quitTimer;
 const hoverPassThrough = process.platform === "win32" || process.platform === "darwin";
@@ -20,7 +23,7 @@ function fromKing(event) {
 
 function lockWindow(win, url) {
   const openSource = target => {
-    if (url === dashboardURL && target === sourceURL) void shell.openExternal(target).catch(() => {});
+    if (url === dashboardURL && sourceURLs.has(target)) void shell.openExternal(target).catch(() => {});
   };
   win.webContents.setWindowOpenHandler(details => {
     openSource(details.url);
