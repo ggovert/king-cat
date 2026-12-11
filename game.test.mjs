@@ -55,17 +55,35 @@ test("forgiveness waves strays out one at a time and never refunds lost gold", (
 
 test("thinking is forgiven twice; allowed apps and Work stuff still work afterward", () => {
   const game = newGame();
-  const answers = ["I was just thinking, I swear", "I was just thinking, I swear", "I was just thinking, I swear", "YouTube", "Work stuff"];
+  const answers = ["I was just thinking, I swear", "I was just thinking, I swear", "I was just thinking, I swear", "Google Docs", "Work stuff"];
   const results = answers.map((reason, i) => {
     const left = i * 30_000;
     game.leave(left);
     game.return(left + 10_000);
     const verdict = game.answer(reason, left + 10_000);
     game.resume(left + 12_000);
-    return verdict.row.counted;
+    return { counted: verdict.row.counted, pleasLeft: game.pleasLeft };
   });
-  assert.deepEqual(results, [false, false, true, false, false]);
-  assert.equal(game.strays.length, 0);
+  assert.deepEqual(results.map(result => result.counted), [false, false, true, false, false]);
+  assert.deepEqual(results.map(result => result.pleasLeft), [1, 0, 0, 0, 0]);
+  assert.deepEqual(game.strays.map(stray => stray.id), [3]);
+});
+
+test("pardons clear only the current absence and denied pleas never rank as apps", () => {
+  const game = newGame(5);
+  const cases = ["TikTok", "Messages", "Work stuff", "I was just thinking, I swear", "I was just thinking, I swear", "I was just thinking, I swear"];
+  const rows = cases.map((reason, index) => {
+    const start = index * 20_000;
+    game.leave(start);
+    game.return(start + 10_000);
+    const verdict = game.answer(reason, start + 10_000);
+    game.resume(start + 11_000);
+    return verdict.row;
+  });
+  assert.deepEqual(game.strays.map(stray => stray.id), [1, 2, 6]);
+  const totals = tallyBreaks(rows);
+  assert.deepEqual(totals.sessions.get("session-1"), { breaks: 6, distractions: 3 });
+  assert.deepEqual([...totals.apps], [["TikTok", 1], ["Messages", 1]]);
 });
 
 test("five uninterrupted focused minutes earn gold and sends one unpardoned stray away", () => {

@@ -2,6 +2,8 @@ export const GLANCE = 10_000;
 export const SPAWN_INTERVAL = 30_000;
 export const MINUTE = 60_000;
 export const STARTING_GOLD = 5;
+export const THINKING = "I was just thinking, I swear";
+const MAX_PARDONS = 2;
 const EARLY_GOLD_INTERVAL = 10_000;
 export const APPS = ["Google Docs", "ChatGPT", "Notion", "Instagram", "YouTube", "TikTok", "Messages"];
 export const REASONS = ["Instagram", "YouTube", "TikTok", "Messages", "Work stuff", "Other"];
@@ -21,7 +23,7 @@ export function tallyBreaks(rows) {
     totals.breaks++;
     if (counted) {
       totals.distractions++;
-      apps.set(app_label, (apps.get(app_label) ?? 0) + 1);
+      if (app_label !== THINKING) apps.set(app_label, (apps.get(app_label) ?? 0) + 1);
     }
     sessions.set(session_id, totals);
   }
@@ -114,13 +116,13 @@ export class FocusGame {
   leave(now) {
     if (!this.session || this.away || this.pending || this.closing || this.finished) return;
     this.tick(now);
-    if (!this.finished) this.away = { leftAt: now, nextSpawn: now + GLANCE, spawned: 0 };
+    if (!this.finished) this.away = { leftAt: now, nextSpawn: now + GLANCE, firstSpawnId: this.sequence + 1, spawned: 0 };
   }
 
   return(now) {
     if (!this.away) return null;
     this.tick(now);
-    const { leftAt, spawned } = this.away;
+    const { leftAt, spawned, firstSpawnId } = this.away;
     this.away = null;
     if (now - leftAt < GLANCE) {
       this.tick(now);
@@ -129,20 +131,20 @@ export class FocusGame {
     this.at = now;
     this.session.streakMs = 0;
     this.bankPausedAt = now;
-    this.pending = { leftAt, returnedAt: now, spawned };
+    this.pending = { leftAt, returnedAt: now, spawned, firstSpawnId };
     return this.pending;
   }
 
   answer(reason, now) {
     if (!this.pending) return null;
     this.tick(now);
-    const thinking = reason === "I was just thinking, I swear";
-    if (thinking) this.session.pleas++;
-    const forgiven = thinking ? this.session.pleas <= 2 : reason === "Work stuff" || this.session.allowed_apps.includes(reason);
+    const thinking = reason === THINKING;
+    const forgiven = thinking ? this.pleasLeft > 0 : reason === "Work stuff" || this.session.allowed_apps.includes(reason);
+    if (thinking && forgiven) this.session.pleas++;
+    const { leftAt, returnedAt, spawned, firstSpawnId } = this.pending;
     if (forgiven) {
-      this.strays.filter(stray => stray.departure === Infinity).forEach((stray, i) => stray.leave(now + i * 360));
+      this.strays.filter(stray => stray.id >= firstSpawnId).forEach((stray, i) => stray.leave(now + i * 360));
     }
-    const { leftAt, returnedAt, spawned } = this.pending;
     this.pending = null;
     this.closing = true;
     return {
@@ -166,6 +168,10 @@ export class FocusGame {
 
   get finished() {
     return !!this.session && this.session.focusMs >= this.session.planned_minutes * MINUTE;
+  }
+
+  get pleasLeft() {
+    return this.session ? MAX_PARDONS - this.session.pleas : 0;
   }
 
   end(now) {

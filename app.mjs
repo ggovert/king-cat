@@ -1,8 +1,7 @@
-import { APPS, BUILDINGS, MINUTE, REASONS, FocusGame, tallyBreaks } from "./game.mjs";
+import { APPS, BUILDINGS, MINUTE, REASONS, THINKING, FocusGame, tallyBreaks } from "./game.mjs";
 import { createStorage } from "./storage.mjs";
 
 const $ = id => document.getElementById(id);
-const THINKING = "I was just thinking, I swear";
 const TITLE = document.title;
 const art = pose => `assets/${pose}.webp`;
 const button = (label, fn, extra = "") => {
@@ -277,11 +276,16 @@ function ask(pending) {
   $("verdict-title").textContent = "Where did you go?";
   $("verdict-cat").src = art(game.strays.length >= 3 ? "crying" : "shocked");
   const seconds = Math.floor((pending.returnedAt - pending.leftAt) / 1000);
-  $("verdict-line").textContent = `${seconds}s without a word. ${labelFor(pending.spawned)} in my halls. Explain yourself.`;
+  $("verdict-line").textContent = `${seconds}s without a word. ${labelFor(pending.spawned)} in my halls. Explain yourself. ${pardonNotice()}`;
   const choices = [...REASONS, ...game.session.allowed_apps.filter(app => !REASONS.includes(app)), THINKING];
   $("reasons").replaceChildren(...choices.map(reason => button(reason, () => answer(reason), reason === THINKING ? "plea" : "")));
   dialog.showModal();
   syncPipVerdict();
+}
+
+function pardonNotice() {
+  const remaining = game.pleasLeft;
+  return remaining ? `${remaining} royal pardon${remaining === 1 ? "" : "s"} left.` : "No royal pardons left.";
 }
 
 function answer(reason) {
@@ -291,7 +295,8 @@ function answer(reason) {
   store.distraction({ id: crypto.randomUUID(), ...decision.row });
   $("verdict-cat").src = art(decision.forgiven ? "forgiven" : "fire");
   $("verdict-title").textContent = decision.forgiven ? "Ohh okay, I forgive you." : decision.thinking ? "I don’t believe you." : "Such betrayal!";
-  $("verdict-line").textContent = decision.forgiven ? "You heard the King. Out, one by one!" : "The strays stay. Focus, and win the kingdom back.";
+  const verdict = decision.forgiven ? "Strays from this break, out! One by one!" : "The strays stay. Focus, and win the kingdom back.";
+  $("verdict-line").textContent = decision.thinking ? `${verdict} ${pardonNotice()}` : verdict;
   $("reasons").replaceChildren(button("Back to the kingdom →", continueSession));
   syncPipVerdict();
   closingAt = now + 2_400;
