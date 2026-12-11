@@ -1,5 +1,6 @@
 export const GLANCE = 10_000;
-export const SPAWN_INTERVAL = 30_000;
+export const SPAWN_INTERVAL = 3_000;
+export const MAX_STRAYS = 20;
 export const MINUTE = 60_000;
 export const STARTING_GOLD = 5;
 export const THINKING = "I was just thinking, I swear";
@@ -117,11 +118,13 @@ export class FocusGame {
       while (this.away.nextSpawn <= now) {
         const at = this.away.nextSpawn;
         this.advanceBank(at);
-        this.strays.push({
-          id: ++this.sequence, bornAt: at, chargedAt: at, departure: Infinity,
-          leave(now) { this.departure = Math.min(this.departure, now + 550); },
-        });
-        this.away.spawned++;
+        if (this.strays.length < MAX_STRAYS) {
+          this.strays.push({
+            id: ++this.sequence, bornAt: at, chargedAt: at, departure: Infinity,
+            leave(now) { this.departure = Math.min(this.departure, now + 550); },
+          });
+          this.away.spawned++;
+        }
         this.away.nextSpawn += SPAWN_INTERVAL;
       }
       this.advanceBank(now);

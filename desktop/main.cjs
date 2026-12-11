@@ -1,0 +1,90 @@
+const path = require("node:path");
+const { app, BrowserWindow, ipcMain, Menu, screen } = require("electron");
+
+const site = new URL(process.env.KING_CAT_URL || "https://ggovert.github.io/king-cat/");
+if (site.href !== "https://ggovert.github.io/king-cat/" && !["localhost", "127.0.0.1"].includes(site.hostname)) {
+  throw new Error("KING_CAT_URL must be the King Cat site or localhost");
+}
+
+const dashboardURL = new URL("./", site).href;
+const kingURL = new URL("companion.html?layer=king", site).href;
+const straysURL = new URL("companion.html?layer=strays", site).href;
+let dashboard, king, strays;
+
+function lockWindow(win, url) {
+  win.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
+  const preventNavigation = (event, target) => {
+    if (target !== url) event.preventDefault();
+  };
+  win.webContents.on("will-navigate", preventNavigation);
+  win.webContents.on("will-redirect", preventNavigation);
+}
+
+function openDashboard() {
+  if (!dashboard || dashboard.isDestroyed()) {
+    dashboard = new BrowserWindow({
+      width: 1080, height: 850, title: "King Cat",
+      webPreferences: { backgroundThrottling: false },
+    });
+    dashboard.removeMenu();
+    lockWindow(dashboard, dashboardURL);
+    dashboard.loadURL(dashboardURL);
+    dashboard.on("close", event => {
+      if (!app.quitting) {
+        event.preventDefault();
+        dashboard.hide();
+      }
+    });
+  }
+  if (dashboard.isMinimized()) dashboard.restore();
+  dashboard.show();
+  dashboard.focus();
+}
+
+function overlay(bounds, extra = {}) {
+  const window = new BrowserWindow({
+    ...bounds, frame: false, transparent: true, alwaysOnTop: true, skipTaskbar: true,
+    resizable: false, fullscreenable: false, hasShadow: false, show: false,
+    ...extra,
+  });
+  window.removeMenu();
+  window.setAlwaysOnTop(true, "floating");
+  window.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
+  return window;
+}
+
+function launch() {
+  const display = screen.getDisplayNearestPoint(screen.getCursorScreenPoint());
+  strays = overlay(display.bounds, { focusable: false });
+  strays.setIgnoreMouseEvents(true);
+  lockWindow(strays, straysURL);
+  strays.once("ready-to-show", () => { strays.showInactive(); if (king?.isVisible()) king.moveTop(); });
+  strays.loadURL(straysURL);
+
+  const { x, y, width, height } = display.workArea;
+  king = overlay({ x: x + width - 246, y: y + height - 251, width: 230, height: 235 }, {
+    webPreferences: { preload: path.join(__dirname, "preload.cjs") },
+  });
+  lockWindow(king, kingURL);
+  king.once("ready-to-show", () => king.showInactive());
+  king.on("moved", () => strays.setBounds(screen.getDisplayMatching(king.getBounds()).bounds));
+  king.on("closed", () => app.quit());
+  king.webContents.on("context-menu", () => Menu.buildFromTemplate([
+    { label: "Open King Cat", click: openDashboard },
+    { label: "Quit King Cat", click: () => app.quit() },
+  ]).popup({ window: king }));
+  king.loadURL(kingURL);
+  openDashboard();
+}
+
+app.on("before-quit", () => { app.quitting = true; });
+if (!app.requestSingleInstanceLock()) {
+  app.quit();
+} else {
+  app.on("second-instance", () => { if (app.isReady()) openDashboard(); });
+  app.on("activate", () => { if (king && !king.isDestroyed()) openDashboard(); });
+  ipcMain.on("king-cat:dashboard", event => {
+    if (event.sender === king?.webContents && event.senderFrame?.url === kingURL) openDashboard();
+  });
+  app.whenReady().then(launch);
+}

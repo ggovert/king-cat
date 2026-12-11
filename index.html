@@ -18,7 +18,7 @@
   <header class="topbar">
     <div class="brand"><span class="crest" aria-hidden="true">♛</span><div><strong>King Cat</strong><small>THE FOCUS KINGDOM</small></div></div>
     <div class="top-actions">
-      <button id="float" class="quiet" type="button" hidden>↗ Float cat</button>
+      <a id="desktop-link" class="quiet" href="#desktop-companion">Desktop cat</a>
       <div class="treasury" aria-label="Treasury balance"><span class="coin" aria-hidden="true">✦</span> <strong id="coins">0</strong><span class="gold-label">gold</span></div>
     </div>
   </header>
@@ -75,6 +75,10 @@
     <details class="card history">
       <summary><span><span class="chapter"><span>03</span> THE ROYAL RECORD</span><span class="history-title">Focus history</span></span><span id="storage-status">Saved on this device</span></summary>
       <div class="history-content" id="history-content"></div>
+    </details>
+    <details class="card history desktop-instructions" id="desktop-companion">
+      <summary>Desktop companion · Windows &amp; macOS</summary>
+      <p>Download the <a href="https://github.com/ggovert/king-cat/archive/refs/heads/devin/king-cat-app.zip">King Cat source</a>, open a terminal in its <code>desktop</code> folder, and run <code>npm install &amp;&amp; npm start</code>.</p>
     </details>
     <footer>Made for busy humans and very important cats. <span>♡</span></footer>
   </main>

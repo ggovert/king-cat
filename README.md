@@ -8,7 +8,17 @@ A no-build focus companion: earn gold while you focus, fend off stray cats, and 
 python -m http.server 8000
 ```
 
-Open http://localhost:8000. The app works in modern browsers and falls back to device-only saves when Supabase is unavailable. Drag the King anywhere in the tab, or press **Float cat** for an always-on-top window in supported desktop Chrome/Edge browsers. The button is hidden in browsers without Document Picture-in-Picture; dragging still works. Use HTTPS (or localhost) for the deployed app.
+Open http://localhost:8000. The app works in modern browsers and falls back to device-only saves when Supabase is unavailable. Drag the King anywhere in the tab. Use HTTPS (or localhost) for the deployed app.
+
+## Desktop companion
+
+On Windows or macOS with Node.js 22+ installed, run this from the project root:
+
+```sh
+cd desktop && npm install && npm start
+```
+
+Start your focus session in the dashboard this opens. The dashboard and overlays share the desktop app's browser profile, separate from your regular browser. Drag the King's crown to move him, click his sticker to bring the dashboard forward, or right-click him to quit. Strays fly across the display without intercepting clicks.
 
 ## Save to Supabase
 

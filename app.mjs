@@ -25,8 +25,9 @@ const dialog = $("verdict");
 const king = $("king");
 const sprites = new Map();
 const labelFor = count => `${count} stray${count === 1 ? "" : "s"}`;
-let pip, lastFrame, lastPose = "happy", drag, closingAt = 0, celebrationUntil = 0;
+let lastFrame, lastPose = "happy", drag, closingAt = 0, celebrationUntil = 0;
 let lastRenderedBuildings = "";
+let lastCompanionState = "";
 
 for (const app of APPS) {
   const label = document.createElement("label");
@@ -145,19 +146,18 @@ function render(now = Date.now()) {
     $("clock").textContent = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
     $("progress").value = game.session.focusMs / total;
   }
-  if (pip && !pip.closed) {
-    pip.document.querySelector(".pip-status").textContent = count ? `${labelFor(count)} · ${game.coins} gold` : `${game.session ? $("clock").textContent + " · " : ""}${game.coins} gold`;
-    pip.document.querySelector(".pip-speech").textContent = speech;
-    const pipArt = pip.document.querySelector(".pip-cat");
-    if (pipArt.dataset.pose !== pose) {
-      pipArt.dataset.pose = pose;
-      pipArt.src = new URL(art(pose), location.href).href;
-    }
+  const snapshot = JSON.stringify({
+    pose, speech: game.pending ? "Where did you go? Click to explain." : speech, coins: game.coins,
+    clock: game.session ? $("clock").textContent : "",
+    strays: game.strays.map(stray => ({ id: stray.id, leaving: stray.departure - now <= 550 })),
+  });
+  if (snapshot !== lastCompanionState) {
+    lastCompanionState = snapshot;
+    try { localStorage.setItem("kingcat.companion.v1", snapshot); } catch {}
   }
   const ids = new Set(game.strays.map(stray => stray.id));
   for (const [id, sprite] of sprites) if (!ids.has(id)) {
     sprite.el.remove();
-    sprite.duplicate?.remove();
     sprites.delete(id);
   }
   for (const stray of game.strays) {
@@ -170,17 +170,11 @@ function render(now = Date.now()) {
       el.style.filter = `hue-rotate(${(stray.id * 47) % 360}deg) drop-shadow(1px 4px 1px #351c4b50)`;
       el.append(img);
       $("strays").append(el);
-      sprites.set(stray.id, { id: stray.id, el, x: 15 + Math.random() * innerWidth * .7, y: 45 + Math.random() * innerHeight * .7, dx: Math.random() > .5 ? 1 : -1, dy: Math.random() > .5 ? 1 : -1 });
+      sprites.set(stray.id, { el, x: 15 + Math.random() * innerWidth * .7, y: 45 + Math.random() * innerHeight * .7, dx: Math.random() > .5 ? 1 : -1, dy: Math.random() > .5 ? 1 : -1 });
     }
     const sprite = sprites.get(stray.id);
-    if (pip && !pip.closed && !sprite.duplicate?.isConnected) {
-      sprite.duplicate = pip.document.importNode(sprite.el, true);
-      sprite.duplicate.firstChild.src = new URL(art("stray"), location.href).href;
-      pip.document.body.append(sprite.duplicate);
-    }
     const leaving = stray.departure - now <= 550;
     sprite.el.classList.toggle("leaving", leaving);
-    sprite.duplicate?.classList.toggle("leaving", leaving);
   }
 }
 
@@ -191,20 +185,13 @@ function animate(time) {
   for (const sprite of sprites.values()) {
     const maxX = Math.max(1, innerWidth - sprite.el.offsetWidth);
     const maxY = Math.max(1, innerHeight - sprite.el.offsetHeight);
-    sprite.x += reducedMotion.matches ? 0 : sprite.dx * step * .115;
-    sprite.y += reducedMotion.matches ? 0 : sprite.dy * step * .08;
+    sprite.x += reducedMotion.matches ? 0 : sprite.dx * step * .26;
+    sprite.y += reducedMotion.matches ? 0 : sprite.dy * step * .21;
     if (sprite.x < 0 || sprite.x > maxX) sprite.dx *= -1;
     if (sprite.y < 0 || sprite.y > maxY) sprite.dy *= -1;
     sprite.x = Math.max(0, Math.min(maxX, sprite.x));
     sprite.y = Math.max(0, Math.min(maxY, sprite.y));
     sprite.el.style.transform = `translate(${sprite.x}px,${sprite.y}px) scaleX(${sprite.dx})`;
-    if (pip && !pip.closed && sprite.duplicate) {
-      const width = sprite.duplicate.offsetWidth;
-      const lane = pip.innerWidth * .22;
-      const left = sprite.x / maxX * Math.max(0, lane - width) + (sprite.id % 2 ? 0 : pip.innerWidth - lane);
-      const top = sprite.y / maxY * Math.max(0, pip.innerHeight - sprite.duplicate.offsetHeight);
-      sprite.duplicate.style.transform = `translate(${left}px,${top}px) scaleX(${sprite.dx})`;
-    }
   }
   requestAnimationFrame(animate);
 }
@@ -224,7 +211,6 @@ function tick() {
   if (closingAt && now >= closingAt) {
     closingAt = 0;
     dialog.close();
-    syncPipVerdict();
     game.resume(now);
     observeWindow();
   }
@@ -267,11 +253,11 @@ function ask(pending) {
   $("verdict-title").textContent = "Where did you go?";
   $("verdict-cat").src = art(game.strays.length >= 3 ? "crying" : "shocked");
   const seconds = Math.floor((pending.returnedAt - pending.leftAt) / 1000);
-  $("verdict-line").textContent = `${seconds}s without a word. ${labelFor(pending.spawned)} in my halls. Explain yourself. ${pardonNotice()}`;
+  const invasion = pending.spawned ? `${labelFor(pending.spawned)} in my halls.` : "My halls are packed with strays.";
+  $("verdict-line").textContent = `${seconds}s without a word. ${invasion} Explain yourself. ${pardonNotice()}`;
   const choices = [...REASONS, ...game.session.allowed_apps.filter(app => !REASONS.includes(app)), THINKING];
   $("reasons").replaceChildren(...choices.map(reason => button(reason, () => answer(reason), reason === THINKING ? "plea" : "")));
   dialog.showModal();
-  syncPipVerdict();
 }
 
 function pardonNotice() {
@@ -289,7 +275,6 @@ function answer(reason) {
   const verdict = decision.forgiven ? "Strays from this break, out! One by one!" : "The strays stay. Focus, and win the kingdom back.";
   $("verdict-line").textContent = decision.thinking ? `${verdict} ${pardonNotice()}` : verdict;
   $("reasons").replaceChildren(button("Back to the kingdom →", continueSession));
-  syncPipVerdict();
   closingAt = now + 2_400;
   render(now);
 }
@@ -304,21 +289,6 @@ dialog.addEventListener("cancel", event => {
   continueSession();
 });
 
-function syncPipVerdict() {
-  if (!pip || pip.closed) return;
-  const popup = pip.document.querySelector(".pip-verdict");
-  if (!dialog.open) {
-    if (popup.open) popup.close();
-    return;
-  }
-  const content = pip.document.importNode(dialog.firstElementChild, true);
-  content.querySelector("img").src = $("verdict-cat").src;
-  const actions = $("reasons").querySelectorAll("button");
-  content.querySelectorAll("button").forEach((control, i) => control.addEventListener("click", () => actions[i].click()));
-  popup.replaceChildren(content);
-  if (!popup.open) popup.showModal();
-}
-
 function returnToKingdom() {
   const now = Date.now();
   const pending = game.return(now);
@@ -329,7 +299,7 @@ function returnToKingdom() {
 function observeWindow() {
   if (!game.session) return;
   const now = Date.now();
-  if ((!document.hidden && document.hasFocus()) || (pip && !pip.closed && pip.document.hasFocus())) {
+  if (!document.hidden && document.hasFocus()) {
     returnToKingdom();
   } else {
     game.leave(now);
@@ -380,59 +350,8 @@ window.addEventListener("resize", () => {
   if (king.classList.contains("dragged")) moveKing(parseFloat(king.style.left), parseFloat(king.style.top));
 });
 
-const floatButton = $("float");
-floatButton.hidden = typeof window.documentPictureInPicture?.requestWindow !== "function";
-floatButton.addEventListener("click", async () => {
-  if (pip && !pip.closed) {
-    pip.close();
-    return;
-  }
-  if (window.documentPictureInPicture) {
-    try {
-      pip = await window.documentPictureInPicture.requestWindow({ width: 276, height: 255 });
-      try { pip.resizeTo(292, 290); } catch {}
-      pip.document.title = "King Cat";
-      for (const font of document.querySelectorAll('link[href^="https://fonts."]')) pip.document.head.append(pip.document.importNode(font, true));
-      const sheet = pip.document.createElement("link");
-      sheet.rel = "stylesheet";
-      sheet.href = new URL("style.css", location.href).href;
-      pip.document.head.append(sheet);
-      pip.document.body.className = "pip";
-      pip.document.body.innerHTML = '<div class="pip-status"></div><div class="pip-companion"><span class="pip-crown" aria-hidden="true">♛</span><img class="pip-cat" alt="King Cat"><p class="pip-speech"></p></div><dialog class="pip-verdict" aria-labelledby="verdict-title"></dialog>';
-      pip.addEventListener("blur", () => setTimeout(observeWindow, 50));
-      pip.addEventListener("focus", returnToKingdom);
-      pip.document.addEventListener("pointerdown", returnToKingdom);
-      pip.document.querySelector(".pip-verdict").addEventListener("cancel", event => {
-        event.preventDefault();
-        continueSession();
-      });
-      pip.addEventListener("pagehide", () => {
-        for (const sprite of sprites.values()) {
-          sprite.duplicate?.remove();
-          sprite.duplicate = null;
-        }
-        pip = null;
-        $("float").textContent = "↗ Float cat";
-        setTimeout(observeWindow, 50);
-      });
-      floatButton.textContent = "Close floating cat";
-      returnToKingdom();
-      syncPipVerdict();
-      return;
-    } catch {}
-  }
-  if (king.classList.contains("dragged")) {
-    king.classList.remove("dragged");
-    king.style.removeProperty("top");
-    king.style.removeProperty("left");
-    $("king-hint").textContent = "Psst… drag the King anywhere.";
-    return;
-  }
-  moveKing(innerWidth - king.offsetWidth - 16, innerHeight - king.offsetHeight - 40);
-  $("king-hint").textContent = "Floating in this tab · drag to move.";
-});
-
 $("storage-status").textContent = store.status;
+document.querySelector("#desktop-link").addEventListener("click", () => { $("desktop-companion").open = true; });
 store.connect();
 render();
 setInterval(tick, 250);

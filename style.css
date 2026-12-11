@@ -112,20 +112,8 @@ dialog::backdrop{background:#291738b8;backdrop-filter:blur(3px);animation:thunde
 #verdict-line{margin:8px 0 12px;color:var(--muted)}
 #reasons{display:flex;justify-content:center;flex-wrap:wrap;gap:6px}
 #reasons .plea{flex-basis:100%;background:#eee1f7;border-color:#c5a7d9}
-.pip{display:grid;grid-template-rows:auto 1fr;justify-items:center;height:100vh;overflow:hidden;padding:8px;background:radial-gradient(ellipse,#fff7e9,#eadcf6)}
-.pip-status{position:relative;z-index:2;font:900 clamp(12px,3.4vw,26px) var(--body);color:var(--purple)}
-.pip-companion{position:relative;z-index:2;display:grid;grid-template-rows:auto auto auto;place-items:center;align-content:center;width:56vw;min-height:0;pointer-events:none}
-.pip-crown{z-index:1;font-size:clamp(28px,10vh,96px);line-height:.78;color:#986020;transform:rotate(-12deg);margin-bottom:-.13em}
-.pip-cat{width:53vw;height:51vh;object-fit:contain;animation:bob 3s ease-in-out infinite}
-.pip-speech{position:relative;max-width:100%;margin-top:1vh;padding:.2em .38em;text-align:center;font:bold clamp(15px,4vw,34px)/.96 var(--hand);background:var(--paper);border:1px solid #c3adca;border-radius:.45em;box-shadow:2px 2px 0 #745a9136}
-.pip-speech:before{content:"";position:absolute;top:-.22em;left:48%;width:.32em;height:.32em;background:var(--paper);border-left:1px solid #c3adca;border-top:1px solid #c3adca;transform:rotate(45deg)}
-.pip .stray{width:clamp(32px,15vw,95px);pointer-events:none}
-.pip-verdict .verdict-inner{padding:8px}
-.pip-verdict #verdict-cat{width:58px;height:55px}
-.pip-verdict #verdict-title{font-size:clamp(27px,8vw,44px)}
-.pip-verdict #verdict-line{font-size:12px;margin:4px 0}
-.pip-verdict #reasons{gap:4px}
-.pip-verdict #reasons button{padding:4px 7px;font-size:11px}
+#desktop-link{text-decoration:none;display:inline-flex;align-items:center}
+.desktop-instructions p{padding:0 16px 14px;overflow-wrap:anywhere}
 @keyframes bob{50%{translate:0 -7px;rotate:2deg}}
 @keyframes shake{25%,75%{translate:-5px 0;rotate:-4deg}50%{translate:5px 0;rotate:4deg}}
 @keyframes reveal{from{opacity:0;transform:scale(.76) rotate(-3deg)}}

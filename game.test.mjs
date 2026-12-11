@@ -18,21 +18,21 @@ test("a glance under ten seconds neither spawns a stray nor breaks focus", () =>
   assert.equal(game.strays.length, 0);
 });
 
-test("strays spawn at ten seconds and every thirty seconds after, even across throttling", () => {
-  const game = newGame(10);
+test("strays spawn at ten seconds and every three seconds after, capped at twenty", () => {
+  const game = newGame(40);
   game.leave(0);
   game.tick(9_999);
   assert.equal(game.strays.length, 0);
   game.tick(10_000);
   assert.equal(game.strays.length, 1);
   game.tick(100_000);
-  assert.deepEqual(game.strays.map(stray => stray.bornAt), [10_000, 40_000, 70_000, 100_000]);
-  assert.equal(game.coins, 8);
-  assert.equal(game.return(101_000).spawned, 4);
+  assert.deepEqual(game.strays.map(stray => stray.bornAt), Array.from({ length: 20 }, (_, index) => 10_000 + 3_000 * index));
+  assert.equal(game.coins, 29);
+  assert.equal(game.return(101_000).spawned, 20);
   const verdict = game.answer("Instagram", 101_000);
   assert.equal(verdict.row.counted, true);
   assert.equal(verdict.row.seconds_away, 101);
-  assert.equal(game.strays.length, 4);
+  assert.equal(game.strays.length, 20);
   assert.equal(game.session.focusMs, 0);
 });
 
@@ -40,17 +40,17 @@ test("forgiveness waves strays out one at a time and never refunds lost gold", (
   const game = newGame(10);
   game.leave(0);
   game.return(75_000);
-  assert.equal(game.strays.length, 3);
+  assert.equal(game.strays.length, 20);
   const verdict = game.answer("Google Docs", 75_000);
   assert.equal(verdict.forgiven, true);
   assert.equal(verdict.row.counted, false);
   game.tick(75_550);
-  assert.equal(game.strays.length, 2);
+  assert.equal(game.strays.length, 19);
   game.tick(75_910);
-  assert.equal(game.strays.length, 1);
-  game.tick(76_270);
+  assert.equal(game.strays.length, 18);
+  game.tick(82_390);
   assert.equal(game.strays.length, 0);
-  assert.equal(game.coins, 9);
+  assert.equal(game.coins, 8);
 });
 
 test("thinking is forgiven twice; allowed apps and Work stuff still work afterward", () => {
@@ -90,8 +90,8 @@ test("five uninterrupted focused minutes earn gold and sends one unpardoned stra
   const game = newGame(5);
   game.tick(4 * MINUTE);
   game.leave(4 * MINUTE);
-  game.return(4 * MINUTE + 40_000);
-  game.answer("Other", 4 * MINUTE + 40_000);
+  game.return(4 * MINUTE + 13_000);
+  game.answer("Other", 4 * MINUTE + 13_000);
   const resumed = 5 * MINUTE;
   game.resume(resumed);
   game.tick(resumed + 5 * MINUTE - 1);
@@ -113,7 +113,7 @@ test("the starting treasury earns early gold and a stray survives the end of a s
   assert.equal(game.coins, 5);
   game.leave(10_000);
   assert.equal(game.coins, 6);
-  game.return(40_000);
+  game.return(22_000);
   game.tick(90_000);
   assert.equal(game.coins, 6);
   game.answer("Instagram", 90_000);
@@ -121,9 +121,9 @@ test("the starting treasury earns early gold and a stray survives the end of a s
   const { row } = game.end(91_000);
   assert.equal(row.coins_earned, 1);
   assert.equal(game.strays.length, 1);
-  game.tick(130_000);
+  game.tick(148_000);
   assert.equal(game.coins, 5);
-  game.start({ ...setup, id: "next" }, 130_000);
+  game.start({ ...setup, id: "next" }, 148_000);
   assert.equal(game.strays.length, 1);
 });
 
