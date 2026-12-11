@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { FocusGame, MINUTE, tallyBreaks } from "./game.mjs";
+import { FocusGame, MINUTE, focusByDay, focusedSeconds, formatFocus, tallyBreaks } from "./game.mjs";
 
 function newGame(coins = 0) {
   const game = new FocusGame(coins);
@@ -132,6 +132,15 @@ test("a finished timer never credits more than the planned duration", () => {
   game.tick(30 * MINUTE);
   assert.equal(game.finished, true);
   assert.equal(game.end(30 * MINUTE).row.focused_minutes, 25);
+});
+
+test("focus history preserves short sessions and adds raw seconds before formatting daily totals", () => {
+  const short = newGame().end(40_000).row;
+  const longer = newGame().end(105_000).row;
+  assert.equal(formatFocus(focusedSeconds(short)), "40s");
+  assert.equal(formatFocus(focusedSeconds(longer)), "1m 45s");
+  assert.equal(formatFocus([...focusByDay([longer, longer]).values()][0]), "3m 30s");
+  assert.equal(focusedSeconds({ focused_minutes: 2, focused_seconds: null }), 120);
 });
 
 test("a forgiven 90-second break stays linked to its session without ranking as a distraction", () => {

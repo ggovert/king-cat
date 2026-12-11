@@ -9,6 +9,7 @@ export function createStorage(onChange) {
   try { cached = JSON.parse(localStorage.getItem(STORAGE_KEY)); } catch {}
   const data = { ...structuredClone(defaults), ...cached };
   let client, userId, timer, flushing = false;
+  let supportsFocusSeconds = true;
   const config = window.KC_CONFIG;
   let status = LOCAL_STATUS;
   const persist = () => {
@@ -30,10 +31,17 @@ export function createStorage(onChange) {
       while (Object.keys(data.pending).length) {
         const [key, op] = Object.entries(data.pending)[0];
         const row = { ...op.row, [op.table === "profiles" ? "id" : "user_id"]: userId };
-        const { error } = await client.from(op.table).upsert(row, {
+        const write = () => client.from(op.table).upsert(row, {
           onConflict: op.table === "buildings" ? "user_id,kind" : "id",
           ignoreDuplicates: op.table === "buildings",
         });
+        if (!supportsFocusSeconds && op.table === "sessions") delete row.focused_seconds;
+        let { error } = await write();
+        if (op.table === "sessions" && error?.code === "PGRST204" && error.message.includes("focused_seconds")) {
+          supportsFocusSeconds = false;
+          delete row.focused_seconds;
+          ({ error } = await write());
+        }
         if (error) throw error;
         if (data.pending[key] === op) delete data.pending[key];
         status = "Saved to Supabase";
@@ -64,7 +72,12 @@ export function createStorage(onChange) {
       ]);
       if ([profile, sessions, distractions, buildings].some(result => result.error)) throw new Error("Could not load cloud records");
       if (profile.data && !data.pending["profiles:balance"]) data.coins = profile.data.coins;
-      for (const row of [...sessions.data].reverse()) if (!data.pending[`sessions:${row.id}`]) data.sessions = replace(data.sessions, row);
+      for (const row of [...sessions.data].reverse()) {
+        if (data.pending[`sessions:${row.id}`]) continue;
+        const local = data.sessions.find(item => item.id === row.id);
+        const keepLocal = row.focused_seconds == null && local?.focused_seconds != null && row.focused_minutes === local.focused_minutes;
+        data.sessions = replace(data.sessions, keepLocal ? { ...row, focused_seconds: local.focused_seconds } : row);
+      }
       for (const row of [...distractions.data].reverse()) if (!data.pending[`distractions:${row.id}`]) data.distractions = replace(data.distractions, row);
       data.buildings = [...new Set([...data.buildings, ...buildings.data.map(row => row.kind)])];
       userId = owner;

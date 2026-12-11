@@ -30,6 +30,25 @@ export function tallyBreaks(rows) {
   return { sessions, apps };
 }
 
+export function focusedSeconds(row) {
+  return row.focused_seconds ?? row.focused_minutes * 60;
+}
+
+export function formatFocus(seconds) {
+  const mins = Math.floor(seconds / 60);
+  const secs = seconds % 60;
+  return [mins ? `${mins}m` : "", secs || !mins ? `${secs}s` : ""].filter(Boolean).join(" ");
+}
+
+export function focusByDay(rows) {
+  const days = new Map();
+  for (const row of rows) {
+    const day = new Date(row.started_at).toLocaleDateString(undefined, { day: "numeric", month: "short" });
+    days.set(day, (days.get(day) ?? 0) + focusedSeconds(row));
+  }
+  return days;
+}
+
 export class FocusGame {
   constructor(coins = STARTING_GOLD, unlocked = []) {
     this.coins = coins;
@@ -174,14 +193,20 @@ export class FocusGame {
     return this.session ? MAX_PARDONS - this.session.pleas : 0;
   }
 
+  record() {
+    const { id, task, allowed_apps, planned_minutes, started_at, focusMs, coins_earned, coins_lost } = this.session;
+    return { id, task, allowed_apps, planned_minutes, started_at, focused_minutes: Math.floor(focusMs / MINUTE), focused_seconds: Math.floor(focusMs / 1000), coins_earned, coins_lost };
+  }
+
   end(now) {
     this.tick(now);
-    const { id, task, allowed_apps, planned_minutes, started_at, focusMs, coins_earned, coins_lost, initialBuildings } = this.session;
+    const { initialBuildings } = this.session;
+    const row = { ...this.record(), ended_at: new Date(now).toISOString() };
     const recap = { strays: this.strays.length, buildings: [...this.unlocked].filter(name => !initialBuildings.includes(name)) };
     this.session = null;
     return {
       recap,
-      row: { id, task, allowed_apps, planned_minutes, started_at, focused_minutes: Math.floor(focusMs / MINUTE), ended_at: new Date(now).toISOString(), coins_earned, coins_lost },
+      row,
     };
   }
 }

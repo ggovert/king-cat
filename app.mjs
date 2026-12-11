@@ -1,4 +1,4 @@
-import { APPS, BUILDINGS, MINUTE, REASONS, THINKING, FocusGame, tallyBreaks } from "./game.mjs";
+import { APPS, BUILDINGS, MINUTE, REASONS, THINKING, FocusGame, focusByDay, focusedSeconds, formatFocus, tallyBreaks } from "./game.mjs";
 import { createStorage } from "./storage.mjs";
 
 const $ = id => document.getElementById(id);
@@ -60,21 +60,17 @@ function renderBuildings() {
 function renderHistory() {
   const sessions = [...store.data.sessions].sort((a, b) => b.started_at.localeCompare(a.started_at));
   const distractions = store.data.distractions;
-  const days = new Map();
+  const days = focusByDay(sessions);
   const { sessions: totals, apps } = tallyBreaks(distractions);
-  for (const row of sessions) {
-    const day = new Date(row.started_at).toLocaleDateString(undefined, { day: "numeric", month: "short" });
-    days.set(day, (days.get(day) ?? 0) + row.focused_minutes);
-  }
   const container = $("history-content");
   const grid = document.createElement("div");
   grid.className = "history-grid";
-  const maxMinutes = Math.max(1, ...days.values());
+  const maxSeconds = Math.max(1, ...days.values());
   const sections = [
-    ["Focus by day", [...days].map(([day, count]) => ({ text: `${day}: ${count} min`, fraction: count / maxMinutes }))],
+    ["Focus by day", [...days].map(([day, count]) => ({ text: `${day}: ${formatFocus(count)}`, fraction: count / maxSeconds }))],
     ["Distractions by session", sessions.map(row => {
       const { breaks = 0, distractions = 0 } = totals.get(row.id) ?? {};
-      return { text: `${row.task}: ${breaks} break${breaks === 1 ? "" : "s"} · ${distractions} distraction${distractions === 1 ? "" : "s"} · ${row.focused_minutes} min` };
+      return { text: `${row.task}: ${breaks} break${breaks === 1 ? "" : "s"} · ${distractions} distraction${distractions === 1 ? "" : "s"} · ${formatFocus(focusedSeconds(row))}` };
     })],
     ["Top distracting apps", [...apps].sort((a, b) => b[1] - a[1]).map(([app, count]) => ({ text: `${app}: ${count}` }))],
   ];
@@ -213,18 +209,13 @@ function animate(time) {
   requestAnimationFrame(animate);
 }
 
-function sessionRow() {
-  const { id, task, allowed_apps, planned_minutes, started_at, focusMs, coins_earned, coins_lost } = game.session;
-  return { id, task, allowed_apps, planned_minutes, started_at, focused_minutes: Math.floor(focusMs / MINUTE), coins_earned, coins_lost };
-}
-
 function finish(now) {
   if (!game.session) return;
   const { row, recap } = game.end(now);
   store.session(row);
   $("running").hidden = true;
   $("summary").hidden = false;
-  $("summary-detail").textContent = `${row.focused_minutes} min focused · +${row.coins_earned} earned · −${row.coins_lost} stolen · ${labelFor(recap.strays)} at the gates.${recap.buildings.length ? " Unlocked: " + recap.buildings.join(", ") + "!" : ""}`;
+  $("summary-detail").textContent = `${formatFocus(focusedSeconds(row))} focused · +${row.coins_earned} earned · −${row.coins_lost} stolen · ${labelFor(recap.strays)} at the gates.${recap.buildings.length ? " Unlocked: " + recap.buildings.join(", ") + "!" : ""}`;
   render(now);
 }
 
@@ -242,7 +233,7 @@ function tick() {
     syncWallet(now);
     finish(now);
   } else if (game.session) {
-    const row = sessionRow();
+    const row = game.record();
     const saved = store.data.sessions.find(item => item.id === row.id);
     if (row.coins_earned !== saved?.coins_earned || row.coins_lost !== saved?.coins_lost) store.session(row);
   }
@@ -254,7 +245,7 @@ $("setup").addEventListener("submit", event => {
   const data = new FormData(event.currentTarget);
   const task = $("task").value.trim() || "My focus session";
   game.start({ id: crypto.randomUUID(), task, allowedApps: data.getAll("allow"), minutes: Number(data.get("duration")) }, Date.now());
-  store.session(sessionRow());
+  store.session(game.record());
   $("current-task").textContent = task;
   $("setup").hidden = true;
   $("running").hidden = false;

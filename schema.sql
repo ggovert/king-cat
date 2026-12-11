@@ -19,6 +19,9 @@ create table if not exists public.sessions (
   unique (id, user_id)
 );
 
+alter table public.sessions add column if not exists focused_seconds int
+  check (focused_seconds >= 0 and focused_seconds <= planned_minutes * 60);
+
 create table if not exists public.distractions (
   id uuid primary key,
   session_id uuid not null,
