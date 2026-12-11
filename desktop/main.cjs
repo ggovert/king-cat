@@ -71,7 +71,8 @@ function overlay(bounds, extra = {}) {
     ...extra,
   });
   window.removeMenu();
-  window.setAlwaysOnTop(true, "floating");
+  // "screen-saver" is the highest level, so the King stays above full-screen apps, the dock and menu bar.
+  window.setAlwaysOnTop(true, "screen-saver");
   window.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
   return window;
 }
